@@ -15,6 +15,53 @@ Maintained by [MLDS](https://www.mlds.com.hk).
 
 ---
 
+## Why we built this — our story
+
+We run a small systems-integration and AI company in Hong Kong. Muse
+became part of how we work every day: discussing company decisions,
+designing and rebuilding our company websites, reviewing product UI,
+drafting proposals. The work was good — but it was all **one-to-one**.
+
+That is the pain point. Muse is a personal agent: it talks to *me*.
+My colleagues could not join the conversation. So every discussion that
+needed the team turned into relay work:
+
+- I discussed options with Muse alone, then copied summaries and
+  screenshots into our WhatsApp group for colleagues to comment.
+- Their comments came back in WhatsApp; I carried them back to Muse.
+- Decisions ended up split across two places, context was lost in
+  transit, and I was the bottleneck for every round trip.
+- Each colleague having their own Muse did not fix it either — then
+  there are three private conversations and still no shared one.
+
+What we actually wanted was simple: **one WhatsApp group where the team
+and Muse talk together** — colleagues ask, Muse answers in front of
+everyone, decisions stay in one thread everyone can scroll back through.
+WhatsApp is where our team already is; nobody needed another app.
+
+Why could we not just do that?
+
+- **Muse has no WhatsApp group presence.** There is no official way to
+  add your Muse to a WhatsApp group.
+- **The official WhatsApp Business API is built for one-to-one customer
+  messaging**, not for a bot sitting in an internal team group.
+- **Existing WhatsApp gateways only send and receive messages.** They do
+  not know what a *task* is: if the agent is busy, asleep or crashes
+  mid-job, a trigger message is just... a message. Nobody claims it,
+  nobody notices it timed out, nobody hands it over.
+
+So we built the missing middle layer. A dedicated company number joins
+the group as a clearly labelled AI assistant. It stays silent until
+someone @-mentions it; then the trigger becomes a **task** — claimed by
+Muse with the recent group context and attachments, heartbeated while
+it works, handed back to the queue if it stalls, and answered in the
+group where everyone can see it.
+
+We now run real company work this way: website rebuild decisions, logo
+and naming choices, product UI reviews — discussed once, in the group,
+with Muse in the room. This repo is that middle layer, cleaned up and
+open-sourced so other teams can do the same.
+
 ## What this is — and what it is not
 
 Most WhatsApp automation tools are *gateways*: they send and receive
