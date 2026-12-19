@@ -2,7 +2,7 @@
 
 **自架任務橋接：俾 Muse 入到你批准嘅 WhatsApp 群組做嘢。**
 
-由 MLDS 維護。
+由 [MLDS](https://www.mlds.com.hk) 維護。
 
 > **非官方項目；同 WhatsApp、Meta 或 Muse 無任何隸屬或背書關係。**
 > WhatsApp 同 Meta 係 Meta Platforms, Inc. 嘅商標；Muse 係其擁有人嘅商標。
@@ -259,7 +259,7 @@ Adapter 合約同自寫 adapter：[docs/adapter-development.md](docs/adapter-dev
 - **繁體中文文件**：即係呢份，以香港中小企角度寫。
 - **廣東話教學與玩法**：[muse.com.hk](https://muse.com.hk)
   （非官方香港 Muse 用戶站）——廣東話教學同本地用法。
-- **本地部署支援**：MLDS 為香港中小企提供付費部署、整合同支援，
+- **本地部署支援**：[MLDS](https://www.mlds.com.hk) 為香港中小企提供付費部署、整合同支援，
   喺你自己基建行，但唔使自己營運。見 [docs/support.md](docs/support.md)。
 
 對中小企嚟講，實際用法通常係：一個專用號碼入公司內部群

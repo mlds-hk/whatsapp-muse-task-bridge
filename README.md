@@ -2,7 +2,7 @@
 
 **Self-hosted task bridge that lets Muse work in allowlisted WhatsApp groups.**
 
-Maintained by MLDS.
+Maintained by [MLDS](https://www.mlds.com.hk).
 
 > **Unofficial; not affiliated with or endorsed by WhatsApp, Meta or Muse.**
 > WhatsApp and Meta are trademarks of Meta Platforms, Inc. Muse is a
@@ -292,7 +292,7 @@ codebase for everyone. Hong Kong is the *landing layer*:
 - **繁體中文文件**：[README.zh-HK.md](README.zh-HK.md)，以香港中小企角度寫。
 - **廣東話教學與玩法**：[muse.com.hk](https://muse.com.hk)（非官方香港 Muse
   用戶站）— Cantonese tutorials and local usage patterns.
-- **本地部署支援**：MLDS offers paid deployment, integration and support
+- **本地部署支援**：[MLDS](https://www.mlds.com.hk) offers paid deployment, integration and support
   for Hong Kong SMEs that want this running on their own infrastructure
   without operating it themselves. See [docs/support.md](docs/support.md).
 
