@@ -102,3 +102,44 @@ jobs:
           set -eu
           docker compose -f compose.yaml config > /dev/null
           echo "Compose configuration is valid."
+
+  docker-build:
+    name: Docker image build and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Builds the real image and starts it once with throwaway secrets
+      # generated on the runner (never stored in the repository), then
+      # polls /healthz. This proves the Dockerfile, wrapper entrypoint
+      # and fail-closed config validation work together in a container;
+      # it does not connect to WhatsApp or WAHA.
+      - name: Build image and smoke-test /healthz
+        run: |
+          set -eu
+          docker build -t whatsapp-muse-task-bridge:ci .
+          docker run -d --name bridge-smoke \
+            -p 127.0.0.1:8787:8787 \
+            -e BRIDGE_BIND_HOST=0.0.0.0 \
+            -e ALLOW_PUBLIC_BIND=true \
+            -e READ_TOKEN="$(openssl rand -hex 24)" \
+            -e WRITE_TOKEN="$(openssl rand -hex 24)" \
+            -e ADMIN_TOKEN="$(openssl rand -hex 24)" \
+            -e WEBHOOK_HMAC_SECRET="$(openssl rand -hex 24)" \
+            -e WAHA_API_KEY="$(openssl rand -hex 24)" \
+            -e ALLOWED_CHAT_IDS=000000000000000000@g.us \
+            -e BOT_IDENTIFIERS=00000000000@c.us \
+            whatsapp-muse-task-bridge:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8787/healthz > /dev/null; then
+              echo "Container is healthy."
+              docker rm -f bridge-smoke > /dev/null
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Container did not become healthy; logs follow." >&2
+          docker logs bridge-smoke >&2 || true
+          docker rm -f bridge-smoke > /dev/null || true
+          exit 1
