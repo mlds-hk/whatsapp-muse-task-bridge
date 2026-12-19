@@ -17,22 +17,28 @@ Maintained by [MLDS](https://www.mlds.com.hk).
 
 ## Why we built this — our story
 
+- Muse is one-to-one: it talks to *me*, and my colleagues cannot join.
+- Every team discussion became relay work — summaries and screenshots
+  carried into WhatsApp, comments carried back, decisions split in two.
+- I was the bottleneck for every round trip.
+
+So we built the missing middle layer: a dedicated company number joins
+the group as a clearly labelled AI assistant, stays silent until
+@-mentioned, and turns each trigger into a **task** — claimed with
+context and attachments, heartbeated, handed back if it stalls, and
+answered in the group where everyone can see it. Voice works both
+ways (driving, no typing), and opt-in signed self-update means nobody
+sits at a computer redeploying it.
+
+<details>
+<summary>The longer story</summary>
+
 We run a small systems-integration and AI company in Hong Kong. Muse
 became part of how we work every day: discussing company decisions,
 designing and rebuilding our company websites, reviewing product UI,
 drafting proposals. The work was good — but it was all **one-to-one**.
-
-That is the pain point. Muse is a personal agent: it talks to *me*.
-My colleagues could not join the conversation. So every discussion that
-needed the team turned into relay work:
-
-- I discussed options with Muse alone, then copied summaries and
-  screenshots into our WhatsApp group for colleagues to comment.
-- Their comments came back in WhatsApp; I carried them back to Muse.
-- Decisions ended up split across two places, context was lost in
-  transit, and I was the bottleneck for every round trip.
-- Each colleague having their own Muse did not fix it either — then
-  there are three private conversations and still no shared one.
+Each colleague having their own Muse did not fix it either — then
+there are three private conversations and still no shared one.
 
 What we actually wanted was simple: **one WhatsApp group where the team
 and Muse talk together** — colleagues ask, Muse answers in front of
@@ -50,34 +56,28 @@ Why could we not just do that?
   mid-job, a trigger message is just... a message. Nobody claims it,
   nobody notices it timed out, nobody hands it over.
 
-So we built the missing middle layer. A dedicated company number joins
-the group as a clearly labelled AI assistant. It stays silent until
-someone @-mentions it; then the trigger becomes a **task** — claimed by
-Muse with the recent group context and attachments, heartbeated while
-it works, handed back to the queue if it stalls, and answered in the
-group where everyone can see it.
-
 We now run real company work this way: website rebuild decisions, logo
 and naming choices, product UI reviews — discussed once, in the group,
 with Muse in the room. This repo is that middle layer, cleaned up and
 open-sourced so other teams can do the same.
 
-Voice works in the group too, and that matters more than it sounds.
-Driving or walking, nobody wants to type: @-mention the assistant,
-say what you need as a voice message, and get a voice reply back —
-no screen involved. After a meeting, a colleague drops a voice note
-with the details they forgot to mention, and the agent turns it into
-a written decision in the same thread. And when an explanation is
-long, speaking it is faster than typing it; the group taps to listen.
-The bridge handles carrying the audio and getting the format right so
-phones actually play it; turning speech into text and text back into
-speech is the agent's side of the job.
+Voice matters more than it sounds. Driving or walking, nobody wants to
+type: @-mention the assistant, say what you need as a voice message,
+and get a voice reply back — no screen involved. After a meeting, a
+colleague drops a voice note with the details they forgot to mention,
+and the agent turns it into a written decision in the same thread. And
+when an explanation is long, speaking it is faster than typing it; the
+group taps to listen. The bridge handles carrying the audio and
+getting the format right so phones actually play it; turning speech
+into text and text back into speech is the agent's side of the job.
 
 And because the bridge itself lives on a server nobody wants to babysit,
 it can also update itself: opt-in, signed self-update (v0.2) means you
 bootstrap the container once and nobody has to sit at a computer
 redeploying it for every release — your agent can trigger a verified
 update, with backup and rollback, from wherever it already works.
+
+</details>
 
 ## What this is — and what it is not
 
@@ -416,7 +416,8 @@ codebase for everyone. Hong Kong is the *landing layer*:
 
 - **繁體中文文件**：[README.zh-HK.md](README.zh-HK.md)，以香港中小企角度寫。
 - **廣東話教學與玩法**：[muse.com.hk](https://muse.com.hk)（非官方香港 Muse
-  用戶站）— Cantonese tutorials and local usage patterns.
+  用戶站，MLDS 營運）— Cantonese tutorials and local usage patterns for
+  Hong Kong users.
 - **本地部署支援**：[MLDS](https://www.mlds.com.hk) offers paid deployment, integration and support
   for Hong Kong SMEs that want this running on their own infrastructure
   without operating it themselves. See [docs/support.md](docs/support.md).
