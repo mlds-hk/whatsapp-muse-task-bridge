@@ -161,6 +161,28 @@ audit log. The gateway owns the WhatsApp session. The agent owns the work.
 Any of the three can be replaced without rewriting the other two.
 Details: [docs/architecture.md](docs/architecture.md).
 
+## Ask your agent to install it
+
+Most people will not install this by hand — they will ask their AI
+agent to do it. The repository is written for that:
+[docs/agent-install.md](docs/agent-install.md) is a step-by-step guide
+for an agent (each step with a verification, the points where it must
+stop and ask you, and a troubleshooting table), and
+`scripts/setup.py` generates the whole `.env` with fresh secrets in
+one command. Copy this prompt to your agent:
+
+```text
+Install WhatsApp Muse Task Bridge from <repository-url> on my server.
+Follow docs/agent-install.md in the repository exactly, step by step,
+verifying each step. Use a dedicated WhatsApp number (I will tell you
+which), never expose the bridge or WAHA to the public internet, never
+send secrets through chat, and stop to ask me at every decision point
+the guide marks — especially before I scan the QR code and before
+allowlisting any group.
+```
+
+Prefer to do it yourself? The manual path is right below.
+
 ## Quick start
 
 ### Prerequisites
@@ -179,6 +201,8 @@ Details: [docs/architecture.md](docs/architecture.md).
 git clone <repository-url> whatsapp-muse-task-bridge
 cd whatsapp-muse-task-bridge
 cp .env.example .env   # if present; otherwise create .env from the table below
+# or generate a ready .env with fresh secrets in one command:
+# python3 scripts/setup.py
 ```
 
 Generate long random secrets; never reuse passwords or tokens from elsewhere:

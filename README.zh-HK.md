@@ -141,6 +141,24 @@ bootstrap 一次就夠，之後唔使有人坐喺電腦前逐個版本重新部�
 閘道管 WhatsApp session；agent 管做嘢本身。三部分任何一部分
 都可以換，唔使重寫另外兩部分。詳見 [docs/architecture.zh-HK.md](docs/architecture.zh-HK.md)。
 
+## 叫你個 agent 裝
+
+多數人唔會自己人手裝——佢哋會叫自己個 AI agent 裝。呢個 repo
+就係為咁寫：[docs/agent-install.zh-HK.md](docs/agent-install.zh-HK.md)
+係俾 agent 跟住行嘅逐步指南（每步有驗證、邊啲位必須停低問你、
+故障對照表），`scripts/setup.py` 一句指令生成成份 `.env` 連新
+secret。複製呢段 prompt 俾你個 agent：
+
+```text
+幫我喺我部 server 安裝 <repository-url> 嘅 WhatsApp Muse Task Bridge。
+跟足 repo 入面 docs/agent-install.zh-HK.md 逐步做，每步驗證。
+用專用 WhatsApp 號碼（我會話你知邊個），唔准將橋接或者 WAHA
+暴露去公網，唔准經 chat 傳 secret，指南標明嘅每個決定位都要
+停低問我——特別係我掃 QR code 之前，同加任何群入白名單之前。
+```
+
+想自己人手裝？下面就係手動路徑。
+
 ## 快速開始
 
 ### 前置條件
@@ -157,6 +175,8 @@ bootstrap 一次就夠，之後唔使有人坐喺電腦前逐個版本重新部�
 git clone <repository-url> whatsapp-muse-task-bridge
 cd whatsapp-muse-task-bridge
 cp .env.example .env   # 如有；無就跟下表自己建 .env
+# 或者一句指令生成連新 secret 嘅現成 .env：
+# python3 scripts/setup.py
 ```
 
 Secret 要長、隨機、唔好重用其他地方嘅密碼或者 token：
