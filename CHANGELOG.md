@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   繁體中文香港）, Apache-2.0 licence and NOTICE, security/contributing
   policies, and CI configuration.
 - Dependabot configuration for GitHub Actions updates.
+- Agent-first install: `scripts/setup.py` (generates `.env` secrets,
+  never prints them), `docs/agent-install.md` in English and
+  繁體中文（香港）, and a copy-paste prompt in both READMEs.
+- Deployment topology documentation: bridge on your own Linux server
+  or Synology NAS, agent connecting over a Tailscale private network.
+- Voice documented both ways in both READMEs, with group scenarios.
+- CI: Docker image build and `/healthz` smoke test on every push.
 
 ### Changed
 
@@ -41,9 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   disabled; reply triggering always on; `/api/messages` oldest-first;
   no audit API endpoint (local database only); backup of the bridge
   volume is the database only, not attachments.
-- SECURITY.md: private vulnerability reporting must be enabled by the
-  maintainer when the repository is created, with a no-details public
-  issue as the fallback private-contact route until then.
+- SECURITY.md: private vulnerability reporting as the preferred
+  route, with a no-details public issue as the fallback
+  private-contact route until it is enabled.
 - Trademark guidance: descriptive/nominative use only, no logos, and a
   commitment to cooperate with a rename if a trademark owner asks.
 - NOTICE: WAHA Plus features merged into Apache-2.0 Core since 2026.6.1.
@@ -93,10 +100,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   architecture, API, adapter and SECURITY docs updated in English and
   繁體中文（香港）.
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-19
 
-First release: core + Muse adapter. Not yet published; the date and the
-tested gateway (WAHA) version will be recorded here at release time.
+Core + Muse adapter (first shipped together with 0.2.0).
 
 ### Added
 
@@ -117,8 +123,7 @@ tested gateway (WAHA) version will be recorded here at release time.
   `POST /api/admin/allowlist`.
 - WAHA gateway adapter (gateway is replaceable; task semantics are
   gateway-independent). Shipped Compose pins
-  `devlikeapro/waha:gows-2026.11.1`; confirm this is the tested version
-  at release time and update this entry.
+  `devlikeapro/waha:gows-2026.11.1`.
 - Muse adapter with 30 / 0 / 300 timing (check interval 30s, queue up
   time 0, platform cron fallback 300s).
 - Consent/audit model and retention-bounded storage with cleanup.

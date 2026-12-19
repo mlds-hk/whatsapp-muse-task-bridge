@@ -290,9 +290,7 @@ to run in.
 > tag instead: change the image to
 > `devlikeapro/waha:gows-arm-2026.11.1`. Keep the pin, check WAHA
 > release notes before changing it, and verify any new combination in a
-> throwaway group first. Confirm at release time that this pinned
-> version is the version the release was actually tested against, and
-> record that in `CHANGELOG.md`.
+> throwaway group first.
 >
 > The Compose file subscribes WAHA to `message`, `message.any` and
 > `session.status` events. `message.any` includes messages the bridge

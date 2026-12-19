@@ -10,9 +10,9 @@
 首選途徑：本 repo 嘅 **GitHub private vulnerability reporting**
 （GitHub → Security 分頁 →「Report a vulnerability」）。
 
-呢個功能預設唔會開：維護者要喺建立 repo 嗰陣，喺 repo 設定
+呢個功能預設唔會開：維護者要喺 repo 設定
 （Settings → Code security → Private vulnerability reporting）
-啟用佢，喺第一次公開發佈之前完成。喺 Security 分頁未見到
+啟用佢。喺 Security 分頁未見到
 「Report a vulnerability」按鈕之前，唔好假設佢已啟用——改用
 呢個後備方法：開一個**唔含任何漏洞細節嘅最簡公開 issue**
 （例如標題「Security report — private contact requested」，

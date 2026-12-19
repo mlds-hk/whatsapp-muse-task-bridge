@@ -10,10 +10,9 @@ issue, pull request, or group message.
 Preferred route: **GitHub private vulnerability reporting** for this
 repository (GitHub → Security tab → "Report a vulnerability").
 
-That feature is not on by default: the maintainer must enable it in the
+That feature is not on by default: the maintainer enables it in the
 repository settings (Settings → Code security → Private vulnerability
-reporting) when the repository is created, before the first public
-release. Until you can see the "Report a vulnerability" button on the
+reporting). Until you can see the "Report a vulnerability" button on the
 Security tab, do not assume it is enabled — use this fallback instead:
 open a **minimal public issue that contains no vulnerability details**
 (e.g. title "Security report — private contact requested", body asking

@@ -269,8 +269,6 @@ curl -s -H "Authorization: Bearer $ADMIN_TOKEN" \
 > 改用 ARM tag：將 image 改做
 > `devlikeapro/waha:gows-arm-2026.11.1`。保留個 pin，改佢之前
 > 睇 WAHA release notes，同埋先喺一個即棄群組驗證任何新組合。
-> 發布嗰陣確認呢個 pinned 版本真係發布時實際測試過嘅版本，
-> 並記錄喺 `CHANGELOG.md`。
 >
 > Compose 檔將 WAHA 訂閱咗 `message`、`message.any` 同
 > `session.status` 事件。`message.any` 包括橋接帳號由手機手動

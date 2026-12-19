@@ -360,12 +360,12 @@ class SourceTests(unittest.TestCase):
              "browser_download_url": "https://gitea.example/dl/1"},
         ]}
         opener, calls = self._opener(release, package)
-        source = GiteaSource("https://gitea.example/", "kevinlo/bridge",
+        source = GiteaSource("https://gitea.example/", "example-owner/bridge",
                              token="tok", opener=opener)
         info = source.latest()
         self.assertEqual(
             calls[0][0],
-            "https://gitea.example/api/v1/repos/kevinlo/bridge/releases/latest")
+            "https://gitea.example/api/v1/repos/example-owner/bridge/releases/latest")
         self.assertEqual(source.download(info, 10_000_000), package)
 
     def test_apply_from_configured_source_only(self):
