@@ -1,132 +1,168 @@
 # Muse adapter — WhatsApp Muse Task Bridge
 
-讓 Muse 做 WhatsApp 群組任務嘅 worker：bridge 收到觸發訊息入 queue，
-呢個 adapter 負責「叫醒」Muse、claim 任務、回覆，唔使人手盯住個群組。
+[繁體中文（香港）](README.zh-HK.md)
 
-> **非官方聲明**：WhatsApp Muse Task Bridge 由 MLDS 維護，係社群項目，
-> **唔係** WhatsApp、Meta 或 Muse 官方產品，同佢哋冇任何隸屬或背書關係。
-> 「WhatsApp」同「Muse」係各自權利人嘅商標，呢度只係描述互通對象。
+Lets Muse work as the worker for WhatsApp group tasks: the bridge
+queues trigger messages, and this adapter "wakes" Muse, claims tasks
+and replies — no need to watch the group by hand.
+
+> **Unofficial notice**: WhatsApp Muse Task Bridge is maintained by
+> MLDS and is a community project. It is **not** an official WhatsApp,
+> Meta or Muse product, and has no affiliation with or endorsement
+> from them. "WhatsApp" and "Muse" are trademarks of their respective
+> owners; they are used here only to describe what this connects to.
 >
-> **封號風險提示**：bridge 用非官方方式連結 WhatsApp 帳號（linked
-> device），唔符合 WhatsApp 官方 API 模式，帳號有被限制甚至封號嘅風險。
-> 請用專用號碼、低頻率、只回覆明確觸發嘅訊息，唔好群發或做推廣；
-> 風險自負，維護者唔承擔帳號損失。
+> **Account-ban risk**: the bridge links a WhatsApp account by an
+> unofficial method (linked device), which is not the official
+> WhatsApp API model; the account may be restricted or even banned.
+> Use a dedicated number, keep the frequency low, reply only to
+> explicitly triggered messages, and never bulk-send or promote.
+> You bear the risk; the maintainers are not liable for account loss.
 
-## 檔案
+## Files
 
-| 檔案 | 用途 |
+| File | Purpose |
 | --- | --- |
-| `checker.py` | VM Cron Job checker：poll pending、去重、wake 上層 |
-| `platform-cron.md` | 平台 Cron Job 兜底範本說明 |
-| `voice.py` | 語音範例：轉 mono 48 kHz Opus `.oga` 後經 media API 發送 |
-| `config.example.env` | 設定範例（placeholder，唔好填真 token 入 repo） |
+| `checker.py` | VM Cron Job checker: polls pending, de-duplicates, wakes the layer above |
+| `platform-cron.md` | Platform Cron Job fallback template guide |
+| `voice.py` | Voice example: converts to mono 48 kHz Opus `.oga`, then sends via the media API |
+| `config.example.env` | Example configuration (placeholders — never put a real token in the repo) |
 
-## 安裝 / 設定
+## Install / configure
 
-只需要 Python 3.10+（標準庫，冇第三方依賴）。語音功能另外需要系統
-裝有 `ffmpeg`（含 `libopus` encoder），見 `voice.py` 開頭嘅授權注意。
+Only Python 3.10+ is required (standard library, no third-party
+dependencies). Voice additionally needs `ffmpeg` on the system (with
+the `libopus` encoder); see the licence note at the top of `voice.py`.
 
 ```bash
-cp config.example.env config.env   # 填入你自己 bridge 嘅 URL 同 token
+cp config.example.env config.env   # fill in your own bridge URL and token
 set -a; . ./config.env; set +a
-python3 checker.py                 # 長駐 poll；--once 只查一次
+python3 checker.py                 # long-running poll; --once checks once
 ```
 
-設定全部經 env 或 CLI 參數（`python3 checker.py --help`），adapter 冇寫死
-任何地址、token、chat id 或 runtime hook。
+All configuration is via env or CLI arguments
+(`python3 checker.py --help`); the adapter hard-codes no address,
+token, chat id or runtime hook.
 
-## 30 / 0 / 300 係咩
+## What 30 / 0 / 300 means
 
-三個可調 variable，預設值就係「30/0/300」：
+Three tunable variables; the defaults are "30/0/300":
 
-| Variable | 預設 | 意思 |
+| Variable | Default | Meaning |
 | --- | --- | --- |
-| `CHECK_INTERVAL_SECS`（Check interval） | `30` | VM Cron Job checker 每幾多秒查一次 pending |
-| `QUEUE_UP_SECS`（Queue up time） | `0` | 新任務入 queue 後等幾耐先 wake，期間到嘅任務合併成一次 wake；`0` = 即刻 wake |
-| `PLATFORM_CRON_INTERVAL_SECS` | `300` | 平台 Cron Job 兜底每幾多秒查一次（見 `platform-cron.md`） |
+| `CHECK_INTERVAL_SECS` (Check interval) | `30` | How often, in seconds, the VM Cron Job checker polls pending |
+| `QUEUE_UP_SECS` (Queue up time) | `0` | How long after a new task enters the queue before waking; tasks arriving in the window merge into one wake; `0` = wake immediately |
+| `PLATFORM_CRON_INTERVAL_SECS` | `300` | How often, in seconds, the Platform Cron Job fallback checks (see `platform-cron.md`) |
 
-點解咁分工：VM checker 反應快（30 秒內），但 VM 可能瞓覺/重啟/斷線；
-平台 Cron Job 慢啲（300 秒）但獨立運行，VM 停咗都仲有人查 queue，
-唔會出現「訊息入咗 queue 但冇人知」。Queue up time 預設 0 即刻 wake，
-任務密嘅群組可以調高（例如 20–60 秒）將連珠炮訊息合併成一次處理，
-減少重複 wake；代價係回覆慢咁多秒。
+Why split it this way: the VM checker reacts fast (within 30 seconds),
+but the VM may sleep, restart or lose its network; the Platform Cron
+Job is slower (300 seconds) but runs independently, so even if the VM
+is down someone still checks the queue — no "message entered the
+queue but nobody knew". Queue up time defaults to 0 (wake
+immediately); busy groups can raise it (e.g. 20–60 seconds) to merge
+rapid-fire messages into one handling pass and reduce repeat wakes,
+at the cost of replies being that many seconds slower.
 
-另外 `REWAKE_AFTER_SECS`（預設 600）：任務 wake 咗但一直未被 claim
-（worker 死咗/漏咗），過咗呢段時間 checker 會再 wake 一次，唔會石沉大海。
-Wake 本身失敗（例如 WAKE_COMMAND 出錯）嗰陣，checker **唔會**當已 wake，
-下一輪 poll 會即刻重試，唔使等 re-wake 間隔。
+Also `REWAKE_AFTER_SECS` (default 600): if a task was woken but never
+claimed (worker died or missed it), the checker wakes again after this
+long, so it never sinks without trace. If the wake itself fails (for
+example `WAKE_COMMAND` errors), the checker does **not** count it as
+woken; the next poll retries immediately instead of waiting for the
+re-wake interval.
 
-## Claim / heartbeat 流程
+## Claim / heartbeat flow
 
 ```
-群員 @觸發 ──► bridge 入 queue (pending)
+Group member @-triggers ──► bridge queues it (pending)
                   │
-VM checker 每 30s GET /api/pending (read token)
-                  │  有新任務（去重後）──► wake 上層
-                  ▼                         （預設 print JSON；
-Muse worker 醒 ──► POST /api/pending/claim (write token)   或執行 WAKE_COMMAND）
+VM checker every 30s GET /api/pending (read token)
+                  │  new tasks (after de-dup) ──► wake the layer above
+                  ▼                         (default: print JSON;
+Muse worker wakes ──► POST /api/pending/claim (write token)   or run WAKE_COMMAND)
                   │
-                  ├─ 處理期間定期 POST /api/tasks/{id}/heartbeat
-                  ├─ 完成：POST /api/reply 回覆，然後 POST /api/tasks/{id}/complete
-                  ├─ 失敗：POST /api/tasks/{id}/fail（可重試/轉人工）
-                  └─ 搞唔掂要交俾人：POST /api/tasks/{id}/handover
-checker 本身定期 POST /api/heartbeat，俾 bridge 知道 checker 仲生勾。
+                  ├─ while working, periodically POST /api/tasks/{id}/heartbeat
+                  ├─ done: POST /api/reply to reply, then POST /api/tasks/{id}/complete
+                  ├─ failed: POST /api/tasks/{id}/fail (retry / hand to a human)
+                  └─ cannot handle, hand to a human: POST /api/tasks/{id}/handover
+The checker itself periodically POSTs /api/heartbeat so the bridge
+knows the checker is still alive.
 ```
 
-要點：
+Key points:
 
-- **checker 預設唔 claim**。Claim 係 worker 嘅事：worker 醒唔到就唔好
-  霸住個任務，咁平台 Cron Job 兜底或者下一次 re-wake 先有機會接手。
-  只有單機部署、checker 同 worker 同生共死時，先用 `--claim`。
-- **去重**：checker 將已 wake 嘅 task id 記入 `STATE_FILE`，同一任務
-  唔會重複 wake；任務離開 pending（被 claim/完成）後記錄會清除。
-- **錯誤退避**：poll 失敗（網絡/API 錯誤）會指數退避重試（上限 300 秒），
-  唔會狂打 bridge。
-- **WAKE_COMMAND**：可選。設定咗就喺 wake 時執行該命令，wake 事件 JSON
-  經 stdin 傳入，`TASK_IDS` / `TASK_COUNT` 經 env 傳入；唔設定就只係
-  print JSON 俾上層（例如你嘅 agent runtime）自己處理。Wake 事件同
-  checker stdout **只含 task id，唔印訊息內容**。點叫醒 Muse
-  由你嘅部署決定，adapter 唔假設任何特定 runtime。
-- **長度上限**：worker 名最多 64 字元；回覆文字最多 16000 字元。
+- **The checker does not claim by default.** Claiming is the worker's
+  job: if the worker cannot wake, it must not squat on the task, so
+  the Platform Cron Job fallback or the next re-wake gets a chance to
+  take over. Use `--claim` only for single-machine deployments where
+  checker and worker live and die together.
+- **De-duplication**: the checker records woken task ids in
+  `STATE_FILE`, so the same task is never woken twice; the record is
+  cleared once the task leaves pending (claimed/completed).
+- **Error backoff**: failed polls (network/API errors) retry with
+  exponential backoff (capped at 300 seconds) instead of hammering
+  the bridge.
+- **WAKE_COMMAND**: optional. When set, that command runs on wake,
+  with the wake-event JSON on stdin and `TASK_IDS` / `TASK_COUNT` in
+  the env; when unset, it only prints JSON for the layer above (for
+  example your agent runtime) to handle itself. Wake events and
+  checker stdout **contain task ids only, never message content**.
+  How Muse is woken is your deployment's decision; the adapter
+  assumes no particular runtime.
+- **Length limits**: worker name at most 64 characters; reply text at
+  most 16000 characters.
 
-## 身份標籤：唔扮用戶
+## Identity labelling: never impersonate the user
 
-- AI 回覆必須清楚標示係 AI 助手（例如用專用號碼、顯示名加「AI 助手」、
-  回覆開頭或簽名標明），**唔可以扮成真人或扮成帳號主人**講嘢。
-- 唔好用主人私人號碼發 AI 回覆；用專用嘅公司/助手號碼。
-- AI 講嘅嘢唔等於主人承諾；涉及金錢、合約、對外承諾嘅回覆，要主人確認。
+- AI replies must be clearly labelled as an AI assistant (for example
+  a dedicated number, "AI assistant" in the display name, or a label
+  at the start or signature of the reply); **never speak as if you
+  were a human or the account owner**.
+- Do not send AI replies from the owner's private number; use a
+  dedicated company/assistant number.
+- What the AI says is not the owner's commitment; replies involving
+  money, contracts or external commitments need the owner's
+  confirmation.
 
-## 群員知情同意
+## Group member informed consent
 
-- 將 AI 加入群組之前，**必須先通知群員**：**白名單群組所有訊息都會
-  儲存**喺營運者 server（唔係淨係觸發咗嗰啲），agent 做任務嗰陣讀
-  最近 20 條做上下文；幾時先會回覆（@觸發或回覆橋接訊息，後者常開）、
-  附件/語音會點處理、記錄保留幾耐（cleanup 要營運者自己排程先會刪）。
-- 只喺白名單群組啟用，唔好靜靜雞加 AI 入人哋嘅群組。
-- 群員唔同意就唔好加；有人退出同意就要停用並清理相關記錄。
-- 訊息同附件可能含個人資料：只保留工作所需，唔好公開、唔好拎去訓練
-  模型或作其他用途，除非另有明確同意同法律依據。
+- Before adding the AI to a group, you **must notify the members**:
+  **all messages in an allowlisted group are stored** on the
+  operator's server (not just the triggered ones), the agent reads
+  the most recent 20 as task context, when it replies (@-trigger or
+  replying to a bridge message — the latter is always on), how
+  attachments/voice are handled, and how long records are kept
+  (cleanup only deletes if the operator schedules it).
+- Enable it only in allowlisted groups; never quietly add the AI to
+  someone else's group.
+- If members do not consent, do not add it; if someone withdraws
+  consent, disable it and clean up the related records.
+- Messages and attachments may contain personal data: keep only what
+  the work needs, never publish them, and never use them to train
+  models or for other purposes without separate explicit consent and
+  a legal basis.
 
-## 語音（voice.py）
+## Voice (voice.py)
 
 ```bash
-# 先睇會做咩，唔真係發送：
+# See what it would do, without actually sending:
 python3 voice.py --input reply.wav --chat-id <CHAT_ID> --dry-run
-# 真發送（需要 admin token）：
+# Actually send (needs an admin token):
 python3 voice.py --input reply.wav --chat-id <CHAT_ID>
 ```
 
-音檔會轉成 mono、48 kHz、Opus、`.oga`，metadata 會 strip 走，先經
-`POST /api/reply/media` 以 JSON（base64 data）發送。Media 發送要
-**同時**有 `approved=true` 同 admin token，缺一不可。欄位跟核心 API
-契約：`chat_id`、`kind=voice`、`mimetype`、`filename`、`caption`、
-`approved`、`data_base64`。voice.py stdout 唔會印 base64 payload
-或者訊息內容。
+Audio is converted to mono, 48 kHz, Opus, `.oga`, with metadata
+stripped, then sent via `POST /api/reply/media` as JSON (base64
+data). Media sending requires **both** `approved=true` and an admin
+token; neither alone is enough. Fields follow the core API contract:
+`chat_id`, `kind=voice`, `mimetype`, `filename`, `caption`,
+`approved`, `data_base64`. voice.py stdout never prints the base64
+payload or message content.
 
-## 測試
+## Tests
 
 ```bash
-python3 -m unittest tests.test_muse_adapter -v   # 喺 repo 根目錄
+python3 -m unittest tests.test_muse_adapter -v   # from the repo root
 ```
 
-測試用假 fetcher/clock，唔掂網絡、唔掂真 WhatsApp。
+Tests use a fake fetcher/clock; they touch no network and no real
+WhatsApp.

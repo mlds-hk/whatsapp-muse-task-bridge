@@ -1,5 +1,7 @@
 # Adapter development
 
+[繁體中文（香港）](adapter-development.zh-HK.md)
+
 There are two adapter seams. Keep them separate: confusing them is how a
 task bridge quietly becomes an anything-goes gateway.
 

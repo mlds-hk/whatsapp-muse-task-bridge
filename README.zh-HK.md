@@ -6,12 +6,12 @@
 
 > **非官方項目；同 WhatsApp、Meta 或 Muse 無任何隸屬或背書關係。**
 > WhatsApp 同 Meta 係 Meta Platforms, Inc. 嘅商標；Muse 係其擁有人嘅商標。
-> 詳見 [docs/trademark.md](docs/trademark.md)。
+> 詳見 [docs/trademark.zh-HK.md](docs/trademark.zh-HK.md)。
 
-[English](README.md) · [架構](docs/architecture.md) ·
-[部署](docs/deployment.md) · [API](docs/api.md) ·
-[安全與私隱](docs/security-and-privacy.md) ·
-[風險與同意](docs/risk-and-consent.md)
+[English](README.md) · [架構](docs/architecture.zh-HK.md) ·
+[部署](docs/deployment.zh-HK.md) · [API](docs/api.zh-HK.md) ·
+[安全與私隱](docs/security-and-privacy.zh-HK.md) ·
+[風險與同意](docs/risk-and-consent.zh-HK.md)
 
 ---
 
@@ -78,7 +78,7 @@ Muse 連同近期群組上下文同附件認領，做緊嗰陣回報心跳，卡
   上下文；非白名單群組嘅訊息唔會儲存（discovery 模式只記 chat ID 同
   到期時間，唔記內容）。無「全部都聽」模式——但批准一個群即係儲存佢
   全部訊息，群員同意必須涵蓋呢點（見
-  [docs/risk-and-consent.md](docs/risk-and-consent.md)）。
+  [docs/risk-and-consent.zh-HK.md](docs/risk-and-consent.zh-HK.md)）。
 - **明確觸發。** 要 @ 橋接帳號、或者回覆橋接訊息（回覆觸發常開，
   無開關可以熄）先開任務。群入面普通傾偈唔會變任務——但喺已批准
   群組入面仍然會儲存做上下文（見上）。
@@ -90,7 +90,7 @@ Muse 連同近期群組上下文同附件認領，做緊嗰陣回報心跳，卡
   經 API 攞。
 - **同意同審計。** 群員要知有 agent 喺度、**群入面所有訊息都會儲存**
   喺營運者 server、agent 會讀最近 20 條做任務上下文
-  （見 [docs/risk-and-consent.md](docs/risk-and-consent.md)）。
+  （見 [docs/risk-and-consent.zh-HK.md](docs/risk-and-consent.zh-HK.md)）。
   認領、回覆、管理動作都有審計記錄。
 - **分權存取。** Bearer token 分 `read` / `write` / `admin` 三種 scope，
   IP 白名單做第二層，閘道 webhook 必須驗 HMAC，預設只 bind `127.0.0.1`。
@@ -126,7 +126,7 @@ v0.1 唔包：通告 OCR、本地 LLM 快速回覆、自我更新（self-update�
 
 橋接管任務狀態（SQLite）、白名單、token scope 同審計記錄；
 閘道管 WhatsApp session；agent 管做嘢本身。三部分任何一部分
-都可以換，唔使重寫另外兩部分。詳見 [docs/architecture.md](docs/architecture.md)。
+都可以換，唔使重寫另外兩部分。詳見 [docs/architecture.zh-HK.md](docs/architecture.zh-HK.md)。
 
 ## 快速開始
 
@@ -136,7 +136,7 @@ v0.1 唔包：通告 OCR、本地 LLM 快速回覆、自我更新（self-update�
 - 一個**專用 WhatsApp 號碼**俾橋接用（強烈建議，見「封號風險」）。
   唔好用私人號碼。
 - 一個群員知有 agent 加入、而且同意嘅群組。
-- Muse（用內置 adapter），或者你自己寫識講 [HTTP API](docs/api.md) 嘅 agent。
+- Muse（用內置 adapter），或者你自己寫識講 [HTTP API](docs/api.zh-HK.md) 嘅 agent。
 
 ### 1. 設定
 
@@ -167,7 +167,7 @@ WAHA_DASHBOARD_USERNAME=replace-me-dashboard-user
 WAHA_DASHBOARD_PASSWORD=換成長隨機密碼
 
 # 群組政策。第一次：ALLOWED_CHAT_IDS 留空、DISCOVERY_ENABLED=true，
-# 用 discovery-first 流程攞群組 ID（見 docs/deployment.md），填返之後
+# 用 discovery-first 流程攞群組 ID（見 docs/deployment.zh-HK.md），填返之後
 # 熄 discovery。正常運作時 ALLOWED_CHAT_IDS 必須填真群組 ID（@g.us）。
 ALLOWED_CHAT_IDS=
 DISCOVERY_ENABLED=true
@@ -195,7 +195,7 @@ RETENTION_DAYS=90
       Agent 喺第二部機嘅話，經私人網絡（例如 VPN / overlay network）連，
       並設定 `IP_ALLOWLIST`——唔好做 port forward。
 - [ ] WAHA 自己嘅 dashboard/API 都無公開，API key 已設定。
-- [ ] 讀咗 [docs/risk-and-consent.md](docs/risk-and-consent.md)，
+- [ ] 讀咗 [docs/risk-and-consent.zh-HK.md](docs/risk-and-consent.zh-HK.md)，
       接受帳號風險。
 
 ### 3. 啟動
@@ -213,7 +213,7 @@ override，只喺 host loopback（`127.0.0.1`）發佈 WAHA port，入 dashboard
 `DISCOVERY_ENABLED=true`、`ALLOWED_CHAT_IDS` 留空，喺群入面發任何訊息，
 用 `GET /api/admin/discovered`（admin token）攞群組 ID，填入
 `ALLOWED_CHAT_IDS`、`DISCOVERY_ENABLED=false`、重啟。完整步驟連 override
-範例見 [docs/deployment.md](docs/deployment.md)。之後喺群入面 @ 橋接帳號，
+範例見 [docs/deployment.zh-HK.md](docs/deployment.zh-HK.md)。之後喺群入面 @ 橋接帳號，
 確認任務出現：
 
 ```sh
@@ -221,7 +221,7 @@ curl -s -H "Authorization: Bearer $READ_TOKEN" \
   http://127.0.0.1:8787/api/pending
 ```
 
-完整部署、升級、備份同移除：[docs/deployment.md](docs/deployment.md)。
+完整部署、升級、備份同移除：[docs/deployment.zh-HK.md](docs/deployment.zh-HK.md)。
 
 ## 設定
 
@@ -238,7 +238,7 @@ curl -s -H "Authorization: Bearer $READ_TOKEN" \
 | `WAHA_API_KEY` | —（必填） | 閘道 API key。 |
 | `WEBHOOK_HMAC_SECRET` | —（必填） | 共享 secret；webhook 簽名會驗，無簽名一律拒絕。 |
 | `DB_PATH` | `/data/bridge.db`（Compose volume） | SQLite 資料庫路徑。 |
-| `RETENTION_DAYS` | `90` | 保留期，按記錄入庫時間計。Cleanup **唔會自動行**：要自己排程 `POST /api/admin/cleanup`（cron 範例見 [docs/deployment.md](docs/deployment.md)），唔排程就永遠唔刪。附件本體喺 WAHA 儲存（`/app/.media`），要另外清理。 |
+| `RETENTION_DAYS` | `90` | 保留期，按記錄入庫時間計。Cleanup **唔會自動行**：要自己排程 `POST /api/admin/cleanup`（cron 範例見 [docs/deployment.zh-HK.md](docs/deployment.zh-HK.md)），唔排程就永遠唔刪。附件本體喺 WAHA 儲存（`/app/.media`），要另外清理。 |
 | `CLAIM_TIMEOUT_SECONDS` | `600` | 認領咗但咁耐無心跳，任務返隊列。 |
 | `ALLOWED_CHAT_IDS` / `BOT_IDENTIFIERS` | —（必填） | 白名單 chat ID（只可以喺第一次設定、`DISCOVERY_ENABLED=true` 期間留空；正常運作必填）；橋接帳號自己嘅 identifier，喺 WAHA dashboard／session 資訊攞，用嚟偵測 @ 觸發。 |
 | `TRIGGER_KEYWORDS` | 空 | 可選額外觸發關鍵字。空 = 只有 @／回覆觸發（回覆觸發常開，無開關）。 |
@@ -262,14 +262,14 @@ curl -s -H "Authorization: Bearer $READ_TOKEN" \
   發送限流用原子預留；ack 同 reminder 唔計入 agent 回覆限額。
 - **無 telemetry，v0.1 無自我更新。** 橋接唔會連返嚟，
   唔會下載或執行遠端 code。更新要人手做、可以審核
-  （見 [docs/deployment.md](docs/deployment.md)）。
+  （見 [docs/deployment.zh-HK.md](docs/deployment.zh-HK.md)）。
 - **保留期有限——如果你有排程。** `POST /api/admin/cleanup` 按入庫
   時間刪過咗 `RETENTION_DAYS` 嘅記錄，但無嘢會自動行佢：要自己排程
   （例如 cron），唔排程永遠唔刪。WAHA 入面嘅附件本體（`/app/.media`）
   唔會俾 cleanup 刪，要另外處理。
 
-威脅模型同加固清單：[docs/security-and-privacy.md](docs/security-and-privacy.md)。
-報告漏洞：[SECURITY.md](SECURITY.md)。
+威脅模型同加固清單：[docs/security-and-privacy.zh-HK.md](docs/security-and-privacy.zh-HK.md)。
+報告漏洞：[SECURITY.zh-HK.md](SECURITY.zh-HK.md)。
 
 ## Muse adapter
 
@@ -287,7 +287,7 @@ curl -s -H "Authorization: Bearer $READ_TOKEN" \
 封頂最長沉默時間。心跳（`POST /api/tasks/{id}/heartbeat`）加認領
 逾時／接手就管另一邊：agent 做做吓死咗，任務唔會跟住陪葬。
 
-Adapter 合約同自寫 adapter：[docs/adapter-development.md](docs/adapter-development.md)。
+Adapter 合約同自寫 adapter：[docs/adapter-development.zh-HK.md](docs/adapter-development.zh-HK.md)。
 
 ## 香港落地
 
@@ -298,7 +298,7 @@ Adapter 合約同自寫 adapter：[docs/adapter-development.md](docs/adapter-dev
 - **廣東話教學與玩法**：[muse.com.hk](https://muse.com.hk)
   （非官方香港 Muse 用戶站）——廣東話教學同本地用法。
 - **本地部署支援**：[MLDS](https://www.mlds.com.hk) 為香港中小企提供付費部署、整合同支援，
-  喺你自己基建行，但唔使自己營運。見 [docs/support.md](docs/support.md)。
+  喺你自己基建行，但唔使自己營運。見 [docs/support.zh-HK.md](docs/support.zh-HK.md)。
 
 對中小企嚟講，實際用法通常係：一個專用號碼入公司內部群
 （例如營運、客服支援、項目群），同事 @ 一下就開任務俾 Muse
@@ -316,7 +316,7 @@ Adapter 合約同自寫 adapter：[docs/adapter-development.md](docs/adapter-dev
 唔會被限制或者封禁。** 個號碼唔見得就唔好連。要受支援嘅渠道，
 請用官方 WhatsApp Business Platform。
 
-部署前請讀 [docs/risk-and-consent.md](docs/risk-and-consent.md)：
+部署前請讀 [docs/risk-and-consent.zh-HK.md](docs/risk-and-consent.zh-HK.md)：
 專用號碼、低頻運作、群員同意、僱主政策、資料保留／刪除。
 
 ## Roadmap
@@ -332,15 +332,15 @@ Roadmap 係意向，唔係承諾或者日期。
 
 社群支援經 GitHub issues，盡力而為，無 SLA。
 MLDS 付費部署／整合／支援同開源項目分開，唔改變授權。
-邊界見 [docs/support.md](docs/support.md)。
+邊界見 [docs/support.zh-HK.md](docs/support.zh-HK.md)。
 
 ## 授權
 
 Apache License 2.0——見 [LICENSE](LICENSE) 同 [NOTICE](NOTICE)。
-貢獻以同一授權接受，要 DCO sign-off；見 [CONTRIBUTING.md](CONTRIBUTING.md)。
+貢獻以同一授權接受，要 DCO sign-off；見 [CONTRIBUTING.zh-HK.md](CONTRIBUTING.zh-HK.md)。
 
 ## 商標
 
 WhatsApp Muse Task Bridge 係 MLDS 維護嘅獨立開源項目，
 非官方，同 WhatsApp、Meta 或 Muse 無隸屬或背書關係。
-所有商標屬各自擁有人。見 [docs/trademark.md](docs/trademark.md)。
+所有商標屬各自擁有人。見 [docs/trademark.zh-HK.md](docs/trademark.zh-HK.md)。

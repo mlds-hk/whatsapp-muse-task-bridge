@@ -1,5 +1,7 @@
 # API
 
+[繁體中文（香港）](api.zh-HK.md)
+
 HTTP JSON API of the bridge core. The Muse adapter is one client of this
 API; your own agent can be another. Gateway webhooks are inbound-only and
 not part of the agent-facing surface.

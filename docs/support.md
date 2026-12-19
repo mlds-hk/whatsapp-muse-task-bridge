@@ -1,5 +1,7 @@
 # Support
 
+[繁體中文（香港）](support.zh-HK.md)
+
 ## Community support (free, best-effort)
 
 - **GitHub issues** for bugs and feature requests. Search existing issues

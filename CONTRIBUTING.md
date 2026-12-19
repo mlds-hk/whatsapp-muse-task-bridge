@@ -1,5 +1,7 @@
 # Contributing
 
+[繁體中文（香港）](CONTRIBUTING.zh-HK.md)
+
 Thanks for helping improve WhatsApp Muse Task Bridge. This project is
 maintained by MLDS under the Apache License 2.0.
 

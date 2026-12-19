@@ -1,5 +1,7 @@
 # Risk and consent
 
+[繁體中文（香港）](risk-and-consent.zh-HK.md)
+
 Deploying this bridge is a decision about **account risk** and **other
 people's consent**, not just a technical install. This document is the
 plain-language version. If any part of it is unacceptable to you or your

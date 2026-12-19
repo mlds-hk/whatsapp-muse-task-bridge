@@ -1,5 +1,7 @@
 # Security Policy
 
+[繁體中文（香港）](SECURITY.zh-HK.md)
+
 ## Reporting a vulnerability
 
 Please report suspected vulnerabilities **privately**, not as a public

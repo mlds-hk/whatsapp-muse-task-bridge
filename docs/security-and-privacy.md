@@ -1,5 +1,7 @@
 # Security and privacy
 
+[繁體中文（香港）](security-and-privacy.zh-HK.md)
+
 This bridge holds three kinds of sensitive material: a WhatsApp
 linked-device session (effectively the number itself), group message
 content and attachments, and API tokens. This document states the threat

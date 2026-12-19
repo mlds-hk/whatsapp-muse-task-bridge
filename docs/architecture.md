@@ -1,5 +1,7 @@
 # Architecture
 
+[繁體中文（香港）](architecture.zh-HK.md)
+
 WhatsApp Muse Task Bridge is a **task layer**, not a WhatsApp gateway.
 It sits between a replaceable gateway adapter (WAHA in v0.1) and an agent
 (Muse via the bundled adapter, or your own), and owns the semantics

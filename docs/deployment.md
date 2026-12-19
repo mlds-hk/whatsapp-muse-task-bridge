@@ -1,5 +1,7 @@
 # Deployment
 
+[繁體中文（香港）](deployment.zh-HK.md)
+
 Self-hosted, single-operator deployment with Docker Compose. The bridge
 and gateway run on infrastructure you control; nothing phones home.
 

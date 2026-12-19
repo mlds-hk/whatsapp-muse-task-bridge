@@ -1,5 +1,7 @@
 # Trademarks and naming
 
+[繁體中文（香港）](trademark.zh-HK.md)
+
 ## This project
 
 **WhatsApp Muse Task Bridge** is an independent open-source project
