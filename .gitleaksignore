@@ -1,0 +1,9 @@
+# Fake test-fixture values in the initial commit, flagged by the
+# generic-api-key rule. Current lines carry gitleaks:allow comments;
+# these fingerprints cover the original commit in history.
+20bdaebb69a2cfc8bf8dd4361a26ef548fdc6a1d:tests/test_waha.py:generic-api-key:18
+20bdaebb69a2cfc8bf8dd4361a26ef548fdc6a1d:tests/test_auth.py:generic-api-key:29
+20bdaebb69a2cfc8bf8dd4361a26ef548fdc6a1d:tests/test_auth.py:generic-api-key:204
+20bdaebb69a2cfc8bf8dd4361a26ef548fdc6a1d:tests/test_auth.py:generic-api-key:230
+20bdaebb69a2cfc8bf8dd4361a26ef548fdc6a1d:.github/workflows/ci.yml:generic-api-key:95
+20bdaebb69a2cfc8bf8dd4361a26ef548fdc6a1d:tests/test_core.py:generic-api-key:101

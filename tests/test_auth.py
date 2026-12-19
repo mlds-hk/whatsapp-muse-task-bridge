@@ -26,7 +26,7 @@ def make_config(**overrides):
         write_token=WRITE,
         admin_token=ADMIN,
         webhook_hmac_secret="hmac-secret-0123456789abcdef",
-        waha_api_key="waha-key-0123456789abcdef00",
+        waha_api_key="waha-key-0123456789abcdef00",  # gitleaks:allow (fake test fixture)
         allowed_chat_ids=("group-1@g.us",),
         bot_identifiers=("bot-1@c.us",),
     )
@@ -201,7 +201,7 @@ class ConfigValidationTests(unittest.TestCase):
             "WRITE_TOKEN": WRITE,
             "ADMIN_TOKEN": ADMIN,
             "WEBHOOK_HMAC_SECRET": "hmac-secret-0123456789abcdef",
-            "WAHA_API_KEY": "waha-key-0123456789abcdef00",
+            "WAHA_API_KEY": "waha-key-0123456789abcdef00",  # gitleaks:allow (fake test fixture)
             "ALLOWED_CHAT_IDS": "group-1@g.us, group-2@g.us",
             "BOT_IDENTIFIERS": "bot-1@c.us",
             "IP_ALLOWLIST": "192.0.2.0/24",
@@ -227,7 +227,7 @@ class ConfigValidationTests(unittest.TestCase):
             "WRITE_TOKEN": WRITE,
             "ADMIN_TOKEN": ADMIN,
             "WEBHOOK_HMAC_SECRET": "hmac-secret-0123456789abcdef",
-            "WAHA_API_KEY": "waha-key-0123456789abcdef00",
+            "WAHA_API_KEY": "waha-key-0123456789abcdef00",  # gitleaks:allow (fake test fixture)
             "ALLOWED_CHAT_IDS": "group-1@g.us",
             "BOT_IDENTIFIERS": "bot-1@c.us",
             "RETENTION_DAYS": "soon",

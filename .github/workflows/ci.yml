@@ -35,7 +35,7 @@ jobs:
           python-version: "3.12"
 
       - name: Run unit tests
-        run: PYTHONPATH=src python -m unittest discover
+        run: PYTHONPATH=src python -m unittest discover -s tests
 
   secret-scan:
     name: Secret scan
@@ -92,7 +92,7 @@ jobs:
           READ_TOKEN: ci-placeholder-read-value-0001
           WRITE_TOKEN: ci-placeholder-write-value-0002
           ADMIN_TOKEN: ci-placeholder-admin-value-0003
-          WAHA_API_KEY: ci-placeholder-waha-key-0004
+          WAHA_API_KEY: ci-placeholder-waha-key-0004  # gitleaks:allow (fake test fixture)
           WEBHOOK_HMAC_SECRET: ci-placeholder-hmac-secret-0005
           WAHA_DASHBOARD_USERNAME: ci-placeholder-user
           WAHA_DASHBOARD_PASSWORD: ci-placeholder-dashboard-pass-0006

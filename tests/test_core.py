@@ -98,7 +98,7 @@ def make_config(**overrides):
         write_token="write-token-0123456789abcde",
         admin_token="admin-token-0123456789abcde",
         webhook_hmac_secret="hmac-secret-0123456789abcdef",
-        waha_api_key="waha-key-0123456789abcdef00",
+        waha_api_key="waha-key-0123456789abcdef00",  # gitleaks:allow (fake test fixture)
         allowed_chat_ids=(CHAT,),
         bot_identifiers=(BOT,),
         rate_limit_min_interval_seconds=0,

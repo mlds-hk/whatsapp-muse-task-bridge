@@ -15,7 +15,7 @@ from whatsapp_muse_task_bridge.gateway import GatewayError
 from whatsapp_muse_task_bridge.waha import WahaGateway
 
 SECRET = "hmac-secret-0123456789abcdef"
-API_KEY = "waha-key-0123456789abcdef00"
+API_KEY = "waha-key-0123456789abcdef00"  # gitleaks:allow (fake test fixture)
 BASE = "http://waha:3000"
 
 
