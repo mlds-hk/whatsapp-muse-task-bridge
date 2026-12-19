@@ -28,7 +28,7 @@
    Linked-device 閘道係非官方，號碼可以俾人限制或者封。主人要
    先接受呢個風險。
 5. **同意先好加白名單。**白名單群入面所有訊息都會儲存喺主機
-   （agent 讀最近 20 條做上下文）。只加群員知有 agent、知訊息會
+   （agent 讀最近 20 條做上下文，預設，`CONTEXT_LIMIT` 1–200）。只加群員知有 agent、知訊息會
    儲存、而且同意嘅群。
 6. 唔好將 `.env`、`compose.override.yaml`、session 資料、備份
    commit 入任何 repo。

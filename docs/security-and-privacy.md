@@ -39,7 +39,7 @@ In scope — the design defends against:
   [self-update.md](self-update.md).
 - **Data over-retention**: group content kept forever "just in case".
   Note all messages in allowlisted groups are stored; the bound is on
-  what the agent reads (most recent 20), not on what is stored.
+  what the agent reads (most recent 20 by default, `CONTEXT_LIMIT` 1–200), not on what is stored.
   Defences: retention window plus a cleanup endpoint **the operator
   must schedule** — unscheduled, nothing is deleted.
 
@@ -118,7 +118,7 @@ Stored on your infrastructure, in the bridge database:
 - **All messages in allowlisted groups** (triggered or not),
   including messages the bridge account itself sent manually, so tasks
   can carry recent context. Context reads are capped at the most recent
-  20 messages (fixed, not configurable); storage is not capped that way.
+  20 messages by default by default (`CONTEXT_LIMIT`, 1–200); storage is not capped that way.
 - Tasks (trigger message, group reference, state, claim/heartbeat data,
   completion/failure summary).
 - Attachment references; the attachment files themselves live in WAHA

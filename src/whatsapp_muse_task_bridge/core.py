@@ -238,7 +238,8 @@ class BridgeService:
     # ------------------------------------------------------------------
     def _with_context(self, task: dict[str, Any]) -> dict[str, Any]:
         enriched = dict(task)
-        enriched["context"] = self.store.list_messages(task["chat_id"], limit=20)
+        enriched["context"] = self.store.list_messages(
+            task["chat_id"], limit=self.config.context_limit)
         return enriched
 
     def pending(self, limit: int = 50) -> list[dict[str, Any]]:
@@ -456,10 +457,17 @@ class BridgeService:
             "filename": str(media.get("filename") or ""),
         }
 
-    def messages(self, chat_id: str, limit: int = 50) -> list[dict[str, Any]]:
+    def messages(
+        self, chat_id: str, limit: int | None = None
+    ) -> list[dict[str, Any]]:
         if not self.is_allowed(chat_id):
             raise NotAllowedError("chat is not on the allowlist")
-        return self.store.list_messages(chat_id, limit=limit)
+        # The configured context limit is the ceiling: callers may ask
+        # for fewer, never more than CONTEXT_LIMIT.
+        effective = self.config.context_limit
+        if limit is not None:
+            effective = max(1, min(int(limit), effective))
+        return self.store.list_messages(chat_id, limit=effective)
 
     # ------------------------------------------------------------------
     # Sweep, status, retention

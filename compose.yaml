@@ -50,6 +50,7 @@ services:
       RATE_LIMIT_MIN_INTERVAL_SECONDS: "${RATE_LIMIT_MIN_INTERVAL_SECONDS:-2}"
       CLAIM_TIMEOUT_SECONDS: "${CLAIM_TIMEOUT_SECONDS:-600}"
       PENDING_REMINDER_SECONDS: "${PENDING_REMINDER_SECONDS:-300}"
+      CONTEXT_LIMIT: "${CONTEXT_LIMIT:-20}"
       # Self-update (opt-in, default off; docs/self-update.md).
       # Installed releases live in the bridge-data volume under
       # /data/app, so they survive container recreation.

@@ -78,7 +78,7 @@ Authorization: Bearer <token>
 
 | Method | Path | Scope | 用途 |
 |---|---|---|---|
-| `GET` | `/api/messages` | read | 白名單群組嘅儲存上下文，**最舊行先**，上限係最近 20 條訊息（寫死上限）。白名單群組入面所有訊息都會儲存；呢個 endpoint 只回傳嗰個近期窗口。 |
+| `GET` | `/api/messages` | read | 白名單群組嘅儲存上下文，**最舊行先**，上限係最近 `CONTEXT_LIMIT` 條訊息（預設 20，範圍 1–200；`limit` 參數只可以要求更少，唔可以多過上限）。白名單群組入面所有訊息都會儲存；呢個 endpoint 只回傳嗰個近期窗口。 |
 | `GET` | `/api/media` | read | 攞任務/訊息參照嘅附件。 |
 | `POST` | `/api/reply` | write | 為已認領任務 send 文字回覆，去佢嘅群組。回覆文字最長 **16000 個字元**。 |
 | `POST` | `/api/reply/media` | admin | Send 媒體回覆。需要請求 body 入面 `approved=true` **同** admin token **兩樣齊**；得一樣會被拒絕。 |

@@ -174,7 +174,11 @@ class _Handler(BaseHTTPRequestHandler):
                     if not chat_id:
                         self._error(400, "chat_id is required")
                     else:
-                        limit = _int_query(query, "limit", 50)
+                        raw_limit = _str_query(query, "limit")
+                        limit = (
+                            _int_query(query, "limit", 50)
+                            if raw_limit else None
+                        )
                         messages = self.service.messages(chat_id, limit=limit)
                         self._send_json(200, {"ok": True, "messages": messages})
             elif path == "/api/admin/update/status":

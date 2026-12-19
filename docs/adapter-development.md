@@ -45,7 +45,7 @@ Requirements for a well-behaved agent adapter:
   automated/preliminary content as such where members could mistake it
   for a human or a final answer.
 - **Context minimisation.** The bridge stores all messages in
-  allowlisted groups and hands you the most recent 20 (fixed cap,
+  allowlisted groups and hands you the most recent 20 by default (`CONTEXT_LIMIT`, 1–200,
   oldest-first) as task context. Use that; do not scrape or archive
   group history beyond the task. Forward to a model provider only what
   the task needs, and make sure member consent covers both the storage

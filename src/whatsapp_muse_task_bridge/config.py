@@ -52,6 +52,7 @@ _BOUNDS = {
     "rate_limit_min_interval_seconds": (0, 3600),
     "claim_timeout_seconds": (30, 86400),
     "pending_reminder_seconds": (30, 86400),
+    "context_limit": (1, 200),
     "gateway_timeout_seconds": (1, 120),
     "max_request_bytes": (1024, 128 * 1024 * 1024),
     "discovery_ttl_seconds": (60, 7 * 86400),
@@ -103,6 +104,10 @@ class Config:
     rate_limit_min_interval_seconds: int = 2
     claim_timeout_seconds: int = 600
     pending_reminder_seconds: int = 300
+    # How many recent messages an agent may read as task context
+    # (CONTEXT_LIMIT, 1-200). Raising it widens what group members
+    # must consent to the agent reading.
+    context_limit: int = 20
 
     # Self-update (opt-in; default off). Source locations come from
     # env only -- the API can never redirect updates elsewhere.
@@ -202,6 +207,7 @@ class Config:
             pending_reminder_seconds=integer(
                 "PENDING_REMINDER_SECONDS", defaults.pending_reminder_seconds
             ),
+            context_limit=integer("CONTEXT_LIMIT", defaults.context_limit),
             self_update_enabled=boolean("SELF_UPDATE_ENABLED"),
             self_update_mode=text(
                 "SELF_UPDATE_MODE", defaults.self_update_mode).lower(),
@@ -338,9 +344,10 @@ class Config:
         for name, (low, high) in _BOUNDS.items():
             value = getattr(self, name)
             if not isinstance(value, int) or isinstance(value, bool):
-                errors.append(f"{name} must be an integer")
+                errors.append(f"{name.upper()} must be an integer")
             elif not low <= value <= high:
-                errors.append(f"{name} must be between {low} and {high}")
+                errors.append(
+                    f"{name.upper()} must be between {low} and {high}")
 
         # A base64 media upload must fit inside one request body.
         if self.max_request_bytes < (self.media_max_bytes * 4 // 3) + 65536:

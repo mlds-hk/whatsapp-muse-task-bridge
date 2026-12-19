@@ -102,6 +102,9 @@ DISCOVERY_ENABLED={"true" if discovery else "false"}
 # Retention window by ingest time. Cleanup is NOT automatic: schedule
 # POST /api/admin/cleanup yourself (see docs/deployment.md).
 RETENTION_DAYS=90
+# Recent messages the agent may read as task context (1-200).
+# Raising it widens the consent scope for group members.
+CONTEXT_LIMIT=20
 RATE_LIMIT_PER_HOUR=60
 RATE_LIMIT_MIN_INTERVAL_SECONDS=2
 CLAIM_TIMEOUT_SECONDS=600

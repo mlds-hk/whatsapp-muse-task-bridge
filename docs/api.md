@@ -82,7 +82,7 @@ Claim semantics:
 
 | Method | Path | Scope | Purpose |
 |---|---|---|---|
-| `GET` | `/api/messages` | read | Stored context for an allowlisted group, **oldest-first**, capped at the most recent 20 messages (fixed cap). All messages in allowlisted groups are stored; this endpoint returns only that recent window. |
+| `GET` | `/api/messages` | read | Stored context for an allowlisted group, **oldest-first**, capped at the most recent `CONTEXT_LIMIT` messages (default 20, range 1–200; a `limit` query parameter may ask for fewer, never more). All messages in allowlisted groups are stored; this endpoint returns only that recent window. |
 | `GET` | `/api/media` | read | Fetch an attachment referenced by a task/message. |
 | `POST` | `/api/reply` | write | Send a text reply for a claimed task, into its group. Reply text is at most **16000 characters**. |
 | `POST` | `/api/reply/media` | admin | Send a media reply. Requires **both** `approved=true` in the request body **and** the admin token; either alone is rejected. |

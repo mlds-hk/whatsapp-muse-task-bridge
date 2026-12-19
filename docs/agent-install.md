@@ -32,8 +32,8 @@ guessing. Human-facing background: [deployment.md](deployment.md),
    business number. The linked-device gateway is unofficial; the number
    can be restricted or banned. The owner must accept that risk first.
 5. **Consent before allowlisting.** All messages in an allowlisted group
-   are stored on the host (the agent reads the most recent 20 as
-   context). Only allowlist groups whose members know an agent is
+   are stored on the host (the agent reads the most recent 20 by default as
+   context, `CONTEXT_LIMIT` 1–200). Only allowlist groups whose members know an agent is
    present, know messages are stored, and agree.
 6. Do not commit `.env`, `compose.override.yaml`, session data, or
    backups to any repository.

@@ -128,7 +128,7 @@ Key points:
 - Before adding the AI to a group, you **must notify the members**:
   **all messages in an allowlisted group are stored** on the
   operator's server (not just the triggered ones), the agent reads
-  the most recent 20 as task context, when it replies (@-trigger or
+  the most recent 20 by default as task context (`CONTEXT_LIMIT`), when it replies (@-trigger or
   replying to a bridge message — the latter is always on), how
   attachments/voice are handled, and how long records are kept
   (cleanup only deletes if the operator schedules it).

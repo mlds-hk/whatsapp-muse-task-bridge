@@ -103,7 +103,7 @@ bootstrap 一次就夠，之後唔使有人坐喺電腦前逐個版本重新部�
   有認領逾時同**接手（handover）**：worker 死咗或者卡住，任務會返去
   隊列，唔會靜靜雞唔見咗。
 - **上下文同附件。** 已批准群組所有訊息都會儲存；agent 讀任務上下文
-  嗰陣只會攞到**最近 20 條**（寫死上限，唔可以設定）加附件參照，
+  嗰陣只會攞到**最近 20 條（預設）**（`CONTEXT_LIMIT`，1–200）加附件參照，
   經 API 攞。
 - **語音收發。** Agent 可以喺群入面用語音訊息回覆——內置
   `voice.py` 將音訊轉做 mono 48kHz Opus `.oga`（手機穩定播到嘅
@@ -113,7 +113,7 @@ bootstrap 一次就夠，之後唔使有人坐喺電腦前逐個版本重新部�
   負責傳送音訊同搞掂格式。見
   [Muse adapter README 語音節](adapters/muse/README.zh-HK.md#語音voicepy)。
 - **同意同審計。** 群員要知有 agent 喺度、**群入面所有訊息都會儲存**
-  喺營運者 server、agent 會讀最近 20 條做任務上下文
+  喺營運者 server、agent 會讀最近 20 條（預設，`CONTEXT_LIMIT` 1–200）做任務上下文
   （見 [docs/risk-and-consent.zh-HK.md](docs/risk-and-consent.zh-HK.md)）。
   認領、回覆、管理動作都有審計記錄。
 - **分權存取。** Bearer token 分 `read` / `write` / `admin` 三種 scope，
@@ -236,6 +236,7 @@ IP_ALLOWLIST=
 
 # 行為
 RETENTION_DAYS=90
+CONTEXT_LIMIT=20
 ```
 
 ### 2. 掃 QR 之前嘅安全檢查
@@ -244,7 +245,7 @@ RETENTION_DAYS=90
 
 - [ ] 專用號碼，唔係私人或者主要業務號碼。
 - [ ] 每位群員都知有 agent 加入、知**群入面所有訊息都會儲存**喺你部
-      server、agent 讀最近 20 條做上下文加附件、而且同意。
+      server、agent 讀最近 20 條（預設，`CONTEXT_LIMIT`）做上下文加附件、而且同意。
 - [ ] `ALLOWED_CHAT_IDS` 只係你想加嘅群（只可以喺 discovery-first 設定
       期間留空並開 `DISCOVERY_ENABLED=true`；唔好留 placeholder，
       唔好加未同意嘅群）。
@@ -300,6 +301,7 @@ curl -s -H "Authorization: Bearer $READ_TOKEN" \
 | `CLAIM_TIMEOUT_SECONDS` | `600` | 認領咗但咁耐無心跳，任務返隊列。 |
 | `ALLOWED_CHAT_IDS` / `BOT_IDENTIFIERS` | —（必填） | 白名單 chat ID（只可以喺第一次設定、`DISCOVERY_ENABLED=true` 期間留空；正常運作必填）；橋接帳號自己嘅 identifier，喺 WAHA dashboard／session 資訊攞，用嚟偵測 @ 觸發。 |
 | `TRIGGER_KEYWORDS` | 空 | 可選額外觸發關鍵字。空 = 只有 @／回覆觸發（回覆觸發常開，無開關）。 |
+| `CONTEXT_LIMIT` | `20` | Agent 可以讀幾多條最近訊息做任務上下文（1–200；超出範圍或非整數會拒絕啟動）。改大即係 agent 讀多啲群組歷史，群員同意範圍要跟住覆蓋。 |
 | `RATE_LIMIT_PER_HOUR` / `RATE_LIMIT_MIN_INTERVAL_SECONDS` | `60` / `2` | 發送節奏上限。保持低頻。 |
 | `SELF_UPDATE_ENABLED` / `SELF_UPDATE_MODE` | `false` / `agent` | Opt-in 有簽名自我更新（v0.2）。模式：`manual`（只查唔裝）、`agent`（admin API 觸發）、`auto`（定時檢查 + 自動裝）。見 [docs/self-update.zh-HK.md](docs/self-update.zh-HK.md)。 |
 | `SELF_UPDATE_PUBLIC_KEY` / `SELF_UPDATE_PUBLIC_KEY_FILE` | — | 更新包必須用嚟簽名嘅 RSA 公鑰（PEM 內嵌或者檔案）。未簽／簽錯嘅包一律拒絕。 |
@@ -321,7 +323,7 @@ curl -s -H "Authorization: Bearer $READ_TOKEN" \
 - **IP 白名單做第二層**，喺 token 之上，適合 agent 經私人網絡連入嘅部署。
 - **Webhook HMAC 必須。** 閘道事件驗唔到簽名就拒絕；無「信 LAN」模式。
 - **白名單 + 觸發。** 唔喺白名單，無任務。無 @／回覆，無任務。
-  已批准群組所有訊息都會儲存；agent 只讀最近 20 條做上下文。
+  已批准群組所有訊息都會儲存；agent 只讀最近 20 條（預設，`CONTEXT_LIMIT` 1–200）做上下文。
   Media 回覆要**同時**有請求入面 `approved=true` 同 admin token。
   發送限流用原子預留；ack 同 reminder 唔計入 agent 回覆限額。
 - **無 telemetry；自我更新係 opt-in 而且有簽名。** 橋接唔會

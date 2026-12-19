@@ -286,6 +286,24 @@ class TaskQueueTests(unittest.TestCase):
         self.assertTrue(task["context"])  # context rides along
         self.assertIsNone(self.service.claim("worker-b", now=NOW + 2))
 
+    def test_context_limit_configured(self):
+        service, _ = make_service(context_limit=3)
+        for i in range(5):
+            service.handle_inbound(
+                message(message_id=f"ctx-{i}", body=f"m{i}"),
+                now=NOW + i,
+            )
+        service.handle_inbound(
+            message(message_id="ctx-trigger", mentions=(BOT,)), now=NOW + 10
+        )
+        task = service.claim("worker-a", now=NOW + 11)
+        self.assertEqual(len(task["context"]), 3)
+        # /api/messages path: default and explicit limits are both
+        # capped at CONTEXT_LIMIT.
+        self.assertEqual(len(service.messages(CHAT)), 3)
+        self.assertEqual(len(service.messages(CHAT, limit=100)), 3)
+        self.assertEqual(len(service.messages(CHAT, limit=2)), 2)
+
     def test_worker_name_length_limit(self):
         with self.assertRaises(BridgeError):
             self.service.claim("w" * (MAX_WORKER_NAME_LENGTH + 1), now=NOW + 1)

@@ -162,6 +162,9 @@ table is in the README; the security-critical ones:
   hash must be the SHA-512 of exactly the plain key the bridge sends.
   The shipped Compose file passes the same plain value to both, which is
   fine inside the internal network.
+- `CONTEXT_LIMIT` (default `20`, range 1–200) — recent messages the
+  agent may read as task context. Out-of-range or non-integer values
+  refuse startup. Raising it widens what members must consent to.
 - `RETENTION_DAYS` — retention window by ingest time. Cleanup is not
   automatic; you must schedule it (see Operating).
 - First run only: `ALLOWED_CHAT_IDS` empty + `DISCOVERY_ENABLED=true`
@@ -181,7 +184,7 @@ permissions (`chmod 600 .env`), and never paste it into issues or chats.
 - [ ] Dedicated number; you accept it could be restricted or banned.
 - [ ] Group members know an agent is joining, that **all messages in the
       group will be stored** on your server (agent reads the most recent
-      20 as context), and agree.
+      20 by default as context, `CONTEXT_LIMIT`), and agree.
 - [ ] `ALLOWED_CHAT_IDS` lists only consented groups (empty only during
       discovery-first setup); `BOT_IDENTIFIERS` is the bridge account
       itself, read from the WAHA dashboard/session information.
@@ -281,7 +284,7 @@ curl -s -H "Authorization: Bearer $ADMIN_TOKEN" \
 Put the group ID (`...@g.us`) into `ALLOWED_CHAT_IDS`, set
 `DISCOVERY_ENABLED=false`, and restart (`docker compose up -d`). From
 now on **all messages in that group are stored**; the agent reads the
-most recent 20 as task context. In normal operation the allowlist must
+most recent 20 by default as task context (`CONTEXT_LIMIT`, 1–200). In normal operation the allowlist must
 be filled in and discovery off — discovery is a setup tool, not a mode
 to run in.
 

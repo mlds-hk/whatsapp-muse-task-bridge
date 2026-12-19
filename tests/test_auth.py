@@ -235,6 +235,38 @@ class ConfigValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Config.from_env(env)
 
+    def _valid_env(self, **extra):
+        env = {
+            "READ_TOKEN": READ,
+            "WRITE_TOKEN": WRITE,
+            "ADMIN_TOKEN": ADMIN,
+            "WEBHOOK_HMAC_SECRET": "hmac-secret-0123456789abcdef",
+            "WAHA_API_KEY": "waha-key-0123456789abcdef00",  # gitleaks:allow (fake test fixture)
+            "ALLOWED_CHAT_IDS": "group-1@g.us",
+            "BOT_IDENTIFIERS": "bot-1@c.us",
+        }
+        env.update(extra)
+        return env
+
+    def test_context_limit_default_and_configured(self):
+        self.assertEqual(Config.from_env(self._valid_env()).context_limit, 20)
+        config = Config.from_env(self._valid_env(CONTEXT_LIMIT="50"))
+        self.assertEqual(config.context_limit, 50)
+        config = Config.from_env(self._valid_env(CONTEXT_LIMIT="200"))
+        self.assertEqual(config.context_limit, 200)
+
+    def test_context_limit_out_of_range_fails_closed(self):
+        for raw in ("0", "201", "-5"):
+            with self.subTest(raw=raw):
+                with self.assertRaises(ValueError) as ctx:
+                    Config.from_env(self._valid_env(CONTEXT_LIMIT=raw))
+                self.assertIn("CONTEXT_LIMIT", str(ctx.exception))
+
+    def test_context_limit_non_integer_fails_closed(self):
+        with self.assertRaises(ValueError) as ctx:
+            Config.from_env(self._valid_env(CONTEXT_LIMIT="many"))
+        self.assertIn("CONTEXT_LIMIT", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

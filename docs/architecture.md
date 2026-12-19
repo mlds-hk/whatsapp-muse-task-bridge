@@ -41,7 +41,7 @@ handover, context, attachments, consent and audit.
   must be @-mentioned, or the message replies to a bridge message
   (reply triggering is always on; there is no switch).
 - Creates a task whose context read is capped at the **most recent 20
-  messages** (fixed cap, not configurable), plus attachment references.
+  messages by default** (`CONTEXT_LIMIT`, 1–200), plus attachment references.
   The cap bounds what the agent reads, not what is stored.
 - Owns task state, claim leases, heartbeats, handover, completion/failure,
   replies, retention/cleanup and the audit log.
@@ -112,7 +112,7 @@ reminders do not count against the agent-reply limit.
   context store, and consent must cover it. Storage is not a short
   rolling buffer.
 - Context attached to a task is bounded on read: the most recent 20
-  messages, oldest-first, fixed cap. Attachments are fetched on demand
+  messages by default (`CONTEXT_LIMIT`, 1–200), oldest-first. Attachments are fetched on demand
   via `GET /api/media`; the files themselves live in WAHA storage
   (`/app/.media`), not the bridge database.
 - Retention is time-bounded **only if the operator schedules cleanup**:

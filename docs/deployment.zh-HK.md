@@ -146,6 +146,9 @@ cp .env.example .env
   `sha512:...`），橋接環境入面就保留明文值——兩者必須對應，即係
   個 hash 必須係橋接送出嗰條明文 key 嘅 SHA-512。隨附嘅 Compose
   檔將同一條明文值傳俾兩邊，喺內部網絡入面咁做無問題。
+- `CONTEXT_LIMIT`（預設 `20`，範圍 1–200）——agent 可以讀幾多條
+  最近訊息做任務上下文。超出範圍或非整數會拒絕啟動。改大即係
+  群員同意範圍要跟住擴大。
 - `RETENTION_DAYS`——按 ingest 時間計嘅保留窗口。清理唔係自動嘅；
   你必須排程做佢（見「運作」）。
 - 只限第一次運行：`ALLOWED_CHAT_IDS` 留空 +
@@ -165,7 +168,7 @@ cp .env.example .env
 
 - [ ] 專用號碼；你接受佢可能被限制或者封號。
 - [ ] 群員知道有 agent 加入、**群入面所有訊息都會儲存**喺你部
-      server（agent 讀最近 20 條做上下文），同埋同意。
+      server（agent 讀最近 20 條做上下文，預設，`CONTEXT_LIMIT` 1–200），同埋同意。
 - [ ] `ALLOWED_CHAT_IDS` 只列出已同意嘅群組（只喺 discovery-first
       設定期間先可以留空）；`BOT_IDENTIFIERS` 係橋接帳號本身，
       由 WAHA dashboard/session 資訊讀取。
@@ -260,7 +263,7 @@ curl -s -H "Authorization: Bearer $ADMIN_TOKEN" \
 
 將群組 ID（`...@g.us`）放入 `ALLOWED_CHAT_IDS`，將
 `DISCOVERY_ENABLED=false`，然後重啟（`docker compose up -d`）。
-由而家開始**嗰個群入面所有訊息都會儲存**；agent 讀最近 20 條做
+由而家開始**嗰個群入面所有訊息都會儲存**；agent 讀最近 20 條（預設，`CONTEXT_LIMIT` 1–200）做
 任務上下文。正常運作時白名單必須填好、discovery 關閉——discovery
 係設定工具，唔係一個可以長期運行嘅模式。
 

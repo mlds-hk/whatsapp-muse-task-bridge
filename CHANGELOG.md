@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Context limit is now configurable: `CONTEXT_LIMIT` (default 20,
+  range 1–200; out-of-range or non-integer values refuse startup)
+  caps task context and `GET /api/messages` instead of a fixed 20.
+  Raising it widens the group-member consent scope.
+
 ### Added
 
 - Initial public snapshot preparation: documentation (English and
@@ -25,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Documentation now states plainly that **all messages in allowlisted
   groups are stored** (agent context reads are capped at the most
-  recent 20), including the group-member consent template.
+  recent 20 by default), including the group-member consent template.
 - Retention documented as operator-scheduled cleanup by ingest time;
   unscheduled cleanup deletes nothing, and WAHA attachment files
   (`/app/.media`) need separate pruning.

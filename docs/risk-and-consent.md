@@ -54,11 +54,14 @@ different channel instead.
 **All messages in an allowlisted group are stored** on your server —
 triggered or not — for a retention period, so that a triggered
 task can carry recent context. When the agent works on a task it reads
-the most recent 20 stored messages plus attachments, and — if you use
+the most recent 20 stored messages by default (`CONTEXT_LIMIT`, 1–200) plus attachments, and — if you use
 Muse or another model — that content is sent to that provider for
 processing. Messages from non-allowlisted groups are not stored
 (discovery mode, used only during setup, records just a chat ID and
-expiry, never content). Every member is entitled to know all of this
+expiry, never content). If you raise `CONTEXT_LIMIT` above the
+default 20, the agent reads more of the group history on every task,
+so the consent you obtained must cover that larger window — tell the
+group the actual number. Every member is entitled to know all of this
 **before** the agent joins.
 
 Minimum consent practice:
@@ -66,7 +69,7 @@ Minimum consent practice:
 1. **Tell the group first**: an agent is joining, who operates it, what
    triggers it (@-mention or replying to the bridge; reply triggering is
    always on), that **every message in the group will be stored** on your
-   server, that the agent reads the most recent 20 messages plus
+   server, that the agent reads the most recent 20 messages by default (`CONTEXT_LIMIT`, 1–200) plus
    attachments when working on a task, where content is processed (your
    server; Muse/model provider if applicable), how long it is kept, and
    how to opt out or ask for deletion.
@@ -89,7 +92,7 @@ bridge number):
 > to this group. It only replies when @-mentioned or replied to, but
 > please note: **all messages in this group will be stored on my
 > server**, so that when it works on a request it can read the most
-> recent 20 messages and any attachments as context. That context is
+> recent 20 messages by default (`CONTEXT_LIMIT`) and any attachments as context. That context is
 > processed via Muse. Stored messages are kept for [retention period]
 > and then deleted by a scheduled cleanup. It does not store messages
 > from other groups. Please say if you are not comfortable — if anyone

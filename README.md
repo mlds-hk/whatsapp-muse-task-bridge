@@ -119,7 +119,7 @@ This is **not**:
   returns to the queue instead of being silently lost.
 - **Context & attachments.** All allowlisted-group messages are stored;
   when an agent reads context for a task it receives only the **most
-  recent 20 messages** (a fixed cap, not configurable) plus references to
+  recent 20 messages by default** (`CONTEXT_LIMIT`, 1–200) plus references to
   attachments, fetched through the API.
 - **Voice, both ways.** The agent can reply with a voice message in
   the group — the bundled `voice.py` converts audio to mono 48 kHz
@@ -132,7 +132,7 @@ This is **not**:
   [voice section of the Muse adapter README](adapters/muse/README.md#voice-voicepy).
 - **Consent & audit.** Group members must know an agent is present, that
   **every message in the group is stored** on the operator's server, and
-  that the agent reads the most recent 20 messages as task context (see
+  that the agent reads the most recent 20 messages by default as task context (`CONTEXT_LIMIT`, 1–200) (see
   [docs/risk-and-consent.md](docs/risk-and-consent.md)).
   Claims, replies and admin actions are recorded in an audit log.
 - **Scoped access.** Bearer tokens split into `read` / `write` / `admin`
@@ -267,6 +267,7 @@ IP_ALLOWLIST=
 
 # Behaviour
 RETENTION_DAYS=90
+CONTEXT_LIMIT=20
 ```
 
 ### 2. Safety check before you scan any QR code
@@ -277,7 +278,7 @@ is how bridges get abused:
 - [ ] Dedicated number, not your personal or main business number.
 - [ ] Every group member knows an agent is joining, that **all messages
       in the group will be stored** on your server, that the agent reads
-      the most recent 20 as context plus attachments, and agrees.
+      the most recent 20 by default as context (`CONTEXT_LIMIT`) plus attachments, and agrees.
 - [ ] `ALLOWED_CHAT_IDS` contains only the groups you intend (empty only
       during the discovery-first setup, with `DISCOVERY_ENABLED=true`;
       never a placeholder or a group that has not consented).
@@ -340,6 +341,7 @@ Full walkthrough, upgrades, backup and removal:
 | `CLAIM_TIMEOUT_SECONDS` | `600` | A claimed task with no heartbeat for this long returns to the queue. |
 | `ALLOWED_CHAT_IDS` / `BOT_IDENTIFIERS` | — (required) | Allowlisted chat IDs (may be empty **only** while `DISCOVERY_ENABLED=true` during first setup; required in normal operation); the bridge account's own identifier(s), from the WAHA dashboard/session info, used for @-trigger detection. |
 | `TRIGGER_KEYWORDS` | empty | Optional extra trigger keywords. Empty = @-mention/reply triggers only (reply triggering is always on, no switch). |
+| `CONTEXT_LIMIT` | `20` | Recent messages the agent may read as task context (1–200; out-of-range or non-integer values refuse startup). Raising it means the agent reads more group history, so member consent must cover the larger window. |
 | `RATE_LIMIT_PER_HOUR` / `RATE_LIMIT_MIN_INTERVAL_SECONDS` | `60` / `2` | Outbound pacing limits. Keep them low. |
 | `SELF_UPDATE_ENABLED` / `SELF_UPDATE_MODE` | `false` / `agent` | Opt-in signed self-update (v0.2). Modes: `manual` (check only), `agent` (admin-API-triggered), `auto` (scheduled check + install). See [docs/self-update.md](docs/self-update.md). |
 | `SELF_UPDATE_PUBLIC_KEY` / `SELF_UPDATE_PUBLIC_KEY_FILE` | — | RSA public key (PEM inline or file) that update packages must be signed with. Unsigned/wrongly signed packages are rejected. |
@@ -365,7 +367,7 @@ files win and this table is a bug — please report it.
   verification are rejected; there is no "trust the LAN" mode.
 - **Allowlist + trigger.** No group, no task. No @-mention/reply, no
   task. All messages in allowlisted groups are stored; agents read only
-  the most recent 20 as context. Media replies require **both**
+  the most recent 20 by default as context (`CONTEXT_LIMIT`, 1–200). Media replies require **both**
   `approved=true` in the request **and** the admin token. Outbound rate
   limiting reserves slots atomically; acknowledgements and reminders do
   not count against the agent-reply limit.
