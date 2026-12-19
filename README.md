@@ -62,6 +62,17 @@ and naming choices, product UI reviews — discussed once, in the group,
 with Muse in the room. This repo is that middle layer, cleaned up and
 open-sourced so other teams can do the same.
 
+Voice works in the group too, and that matters more than it sounds.
+Driving or walking, nobody wants to type: @-mention the assistant,
+say what you need as a voice message, and get a voice reply back —
+no screen involved. After a meeting, a colleague drops a voice note
+with the details they forgot to mention, and the agent turns it into
+a written decision in the same thread. And when an explanation is
+long, speaking it is faster than typing it; the group taps to listen.
+The bridge handles carrying the audio and getting the format right so
+phones actually play it; turning speech into text and text back into
+speech is the agent's side of the job.
+
 And because the bridge itself lives on a server nobody wants to babysit,
 it can also update itself: opt-in, signed self-update (v0.2) means you
 bootstrap the container once and nobody has to sit at a computer
@@ -110,6 +121,15 @@ This is **not**:
   when an agent reads context for a task it receives only the **most
   recent 20 messages** (a fixed cap, not configurable) plus references to
   attachments, fetched through the API.
+- **Voice, both ways.** The agent can reply with a voice message in
+  the group — the bundled `voice.py` converts audio to mono 48 kHz
+  Opus `.oga` (the format phones reliably play as a voice note; needs
+  `ffmpeg`) and sends it through the media API. Voice messages from
+  group members arrive as attachments in the task context, so the
+  agent can work from what people said, not only what they typed.
+  Speech-to-text and text-to-speech themselves are the agent's job;
+  the bridge carries the audio and gets the format right. See the
+  [voice section of the Muse adapter README](adapters/muse/README.md#voice-voicepy).
 - **Consent & audit.** Group members must know an agent is present, that
   **every message in the group is stored** on the operator's server, and
   that the agent reads the most recent 20 messages as task context (see
