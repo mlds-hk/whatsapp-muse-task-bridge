@@ -1,0 +1,59 @@
+WhatsApp Muse Task Bridge
+Copyright 2026 MLDS
+
+This product includes software developed by MLDS and its contributors,
+licensed under the Apache License, Version 2.0. See the LICENSE file for
+the full licence text, or obtain a copy at:
+
+    https://www.apache.org/licenses/LICENSE-2.0
+
+Unofficial status
+-----------------
+WhatsApp Muse Task Bridge is an independent open-source project
+maintained by MLDS. It is unofficial and not affiliated with, sponsored
+by, or endorsed by WhatsApp, Meta or Muse.
+
+Third-party components
+----------------------
+This project is designed to run alongside, and interoperate with,
+third-party software that is NOT part of this repository and is NOT
+covered by this project's licence. Each remains under its own licence;
+operators are responsible for complying with them.
+
+- WAHA (WhatsApp HTTP API gateway, used by the v0.1 gateway adapter):
+  Apache License 2.0, by its respective authors. Since WAHA 2026.6.1
+  the formerly commercial Plus features are merged into the free
+  Apache-2.0 Core; the pinned 2026.11.1 image is used under that
+  licence. WAHA is a separate
+  program deployed alongside this bridge; it is not bundled in this
+  repository. Verify the licence and version you deploy from the WAHA
+  project's own distribution.
+
+- Python: Python Software Foundation Licence (PSF Licence), by the
+  Python Software Foundation. The bridge runs on Python; Python itself
+  is not bundled in this repository.
+
+- SQLite: dedicated to the public domain by its authors. The bridge uses
+  SQLite for storage; SQLite itself is not bundled in this repository
+  beyond what the Python standard library provides.
+
+- ffmpeg (optional, external tool): if your deployment uses ffmpeg for
+  media handling, it is an external program under the GNU Lesser General
+  Public License (LGPL) v2.1 or later, or the GNU General Public License
+  (GPL) for builds that include GPL components — the exact licence
+  depends on how that ffmpeg build was configured. ffmpeg is not bundled
+  in this repository and is not required by the core. If you redistribute
+  ffmpeg with a deployment, you must comply with its licence for that
+  build; do not assume this project's Apache-2.0 licence covers it.
+
+Any other dependencies declared by the shipped code (for example in
+package metadata or container images) remain under their own licences as
+stated by their authors. If a dependency is added to this repository,
+its licence and attribution must be recorded here in the same change.
+
+Trademarks
+----------
+WhatsApp and Meta are trademarks of Meta Platforms, Inc. Muse is a
+trademark of its respective owner. WAHA and all other product names are
+trademarks of their respective owners. No trademark licence is granted
+by the Apache License 2.0 or by this NOTICE. See docs/trademark.md.

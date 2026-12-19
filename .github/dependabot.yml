@@ -1,0 +1,9 @@
+# Keep GitHub Actions pins current. Actions in workflows are pinned to
+# full-length commit SHAs with version comments; Dependabot proposes
+# SHA + comment updates for review. Nothing auto-merges.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

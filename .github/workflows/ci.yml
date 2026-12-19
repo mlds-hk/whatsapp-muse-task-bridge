@@ -1,0 +1,104 @@
+# CI for WhatsApp Muse Task Bridge.
+#
+# Runs unit tests, a secret scan, and Compose validation. It does not
+# deploy anything, publish images, or call external services beyond the
+# standard GitHub Actions runners, the actions referenced below, and the
+# pinned gitleaks CLI release download.
+#
+# All actions are pinned to full-length commit SHAs with version
+# comments; Dependabot (.github/dependabot.yml) proposes updates.
+# The secret scan runs the MIT-licensed gitleaks CLI directly instead
+# of the gitleaks GitHub Action, so no EULA acceptance or licence key
+# is required (including on organisation repositories).
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+
+      - name: Run unit tests
+        run: PYTHONPATH=src python -m unittest discover
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository (full history for gitleaks)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # MIT-licensed gitleaks CLI, pinned version, checksum-verified
+      # against the release checksums file before installing.
+      - name: Install gitleaks CLI
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+        run: |
+          set -eu
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -fsSLO "${base}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLO "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          sha256sum --check --ignore-missing "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          tar -xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
+          sudo install -m 0755 gitleaks /usr/local/bin/gitleaks
+          gitleaks version
+
+      - name: Run gitleaks (full git history, redacted output)
+        run: gitleaks git --redact --verbose .
+
+      # Fallback pattern scan in case gitleaks is unavailable or its
+      # configuration changes. This is a safety net, not a guarantee:
+      # it looks for obvious credential assignments and private keys in
+      # tracked files.
+      - name: Fallback secret pattern scan
+        if: failure()
+        run: |
+          set -eu
+          if git grep -nE '(BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|AKIA[0-9A-Z]{16})' -- .; then
+            echo "Possible secret material found (see above)." >&2
+            exit 1
+          fi
+          echo "No obvious secret patterns found by fallback scan."
+
+  compose-validate:
+    name: Compose validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Validates that the Compose file renders. Uses placeholder values
+      # only; no real secrets, and nothing is started.
+      - name: Validate docker compose config
+        env:
+          READ_TOKEN: ci-placeholder-read-value-0001
+          WRITE_TOKEN: ci-placeholder-write-value-0002
+          ADMIN_TOKEN: ci-placeholder-admin-value-0003
+          WAHA_API_KEY: ci-placeholder-waha-key-0004
+          WEBHOOK_HMAC_SECRET: ci-placeholder-hmac-secret-0005
+          WAHA_DASHBOARD_USERNAME: ci-placeholder-user
+          WAHA_DASHBOARD_PASSWORD: ci-placeholder-dashboard-pass-0006
+          ALLOWED_CHAT_IDS: 000000000000000000@g.us
+          BOT_IDENTIFIERS: 00000000000@c.us
+        run: |
+          set -eu
+          docker compose -f compose.yaml config > /dev/null
+          echo "Compose configuration is valid."

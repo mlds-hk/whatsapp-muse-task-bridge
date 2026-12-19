@@ -1,0 +1,345 @@
+# WhatsApp Muse Task Bridge
+
+**Self-hosted task bridge that lets Muse work in allowlisted WhatsApp groups.**
+
+Maintained by MLDS.
+
+> **Unofficial; not affiliated with or endorsed by WhatsApp, Meta or Muse.**
+> WhatsApp and Meta are trademarks of Meta Platforms, Inc. Muse is a
+> trademark of its respective owner. See [docs/trademark.md](docs/trademark.md).
+
+[繁體中文（香港）](README.zh-HK.md) · [Architecture](docs/architecture.md) ·
+[Deployment](docs/deployment.md) · [API](docs/api.md) ·
+[Security & privacy](docs/security-and-privacy.md) ·
+[Risk & consent](docs/risk-and-consent.md)
+
+---
+
+## What this is — and what it is not
+
+Most WhatsApp automation tools are *gateways*: they send and receive
+messages. This project is the layer above a gateway. It turns messages in
+**allowlisted groups only** into **tasks** that an agent (Muse, via the
+bundled adapter) can claim, work on, heartbeat, hand over, complete or fail —
+with context, attachments, consent and an audit trail.
+
+The gateway itself is a replaceable adapter. The first release ships a
+[WAHA](https://waha.devlike.pro/) adapter; WAHA is not the product, and the
+task semantics do not depend on it.
+
+This is **not**:
+
+- an official WhatsApp, Meta or Muse product, integration or API;
+- a bulk-messaging, marketing or outreach tool;
+- a way to read groups you are not a member of, or to monitor people
+  without their knowledge;
+- a guarantee against account restriction or banning (see
+  [Account risk](#account-risk-read-this-first)).
+
+### Features (v0.1 core + Muse adapter)
+
+- **Allowlist first.** Only explicitly allowlisted groups can create tasks.
+  **All messages in an allowlisted group are stored** on your server (not
+  triggered or not) so a task can carry recent context; messages from
+  non-allowlisted groups are not stored (discovery mode records only a
+  chat ID and expiry, never content). There is no "listen to everything"
+  mode — but allowlisting a group means storing its messages, so consent
+  must cover that (see [docs/risk-and-consent.md](docs/risk-and-consent.md)).
+- **Explicit trigger.** A task starts only when the bridge account is
+  @-mentioned, or a message replies to a bridge message (reply triggering
+  is always on; there is no switch to disable it). Ordinary group chatter
+  never becomes a task — but in an allowlisted group it is still stored
+  as context (see above).
+- **Task lifecycle.** `pending → claimed → (heartbeat) → completed / failed`,
+  with claim timeouts and **handover**: if a worker dies or stalls, the task
+  returns to the queue instead of being silently lost.
+- **Context & attachments.** All allowlisted-group messages are stored;
+  when an agent reads context for a task it receives only the **most
+  recent 20 messages** (a fixed cap, not configurable) plus references to
+  attachments, fetched through the API.
+- **Consent & audit.** Group members must know an agent is present, that
+  **every message in the group is stored** on the operator's server, and
+  that the agent reads the most recent 20 messages as task context (see
+  [docs/risk-and-consent.md](docs/risk-and-consent.md)).
+  Claims, replies and admin actions are recorded in an audit log.
+- **Scoped access.** Bearer tokens split into `read` / `write` / `admin`
+  scopes, an optional IP allowlist as a second layer, mandatory HMAC
+  verification on gateway webhooks, and a default bind of `127.0.0.1`.
+- **Self-hosted.** Your server, your number, your data. SQLite storage,
+  Docker Compose deployment, no telemetry, no phone-home.
+
+Not in v0.1: notice/announcement OCR, local-LLM fast replies, and
+self-update. Self-update is on the roadmap only; v0.1 never downloads or
+executes remote code on its own. See [Roadmap](#roadmap).
+
+## Architecture
+
+```text
+ WhatsApp group          Gateway adapter          Task bridge (this repo)        Agent
+ (allowlisted)           (WAHA in v0.1)           -----------------------        -----
+        |                        |                          |                      |
+        |  @mention message      |                          |                      |
+        |----------------------->|  POST /webhook/waha      |                      |
+        |                        |  (HMAC-signed) --------->|  allowlist + trigger |
+        |                        |                          |  check, create task  |
+        |                        |                          |                      |
+        |                        |                          |  GET /api/pending    |
+        |                        |                          |<---------------------|
+        |                        |                          |  POST .../claim      |
+        |                        |                          |<---------------------|
+        |                        |                          |  heartbeat / context |
+        |                        |                          |<-------------------->|
+        |  reply in group        |  gateway send API        |  POST /api/reply     |
+        |<-----------------------|<-------------------------|<---------------------|
+        |                        |                          |  complete / fail     |
+        |                        |                          |<---------------------|
+```
+
+The bridge owns task state (SQLite), the allowlist, token scopes and the
+audit log. The gateway owns the WhatsApp session. The agent owns the work.
+Any of the three can be replaced without rewriting the other two.
+Details: [docs/architecture.md](docs/architecture.md).
+
+## Quick start
+
+### Prerequisites
+
+- A server or VM you control, with Docker and Docker Compose.
+- A **dedicated WhatsApp number** for the bridge (strongly recommended —
+  see [Account risk](#account-risk-read-this-first)). Do not use your
+  personal number.
+- A group whose members know an agent will be present and have agreed to it.
+- Muse (for the bundled adapter), or your own agent speaking the
+  [HTTP API](docs/api.md).
+
+### 1. Configure
+
+```sh
+git clone <repository-url> whatsapp-muse-task-bridge
+cd whatsapp-muse-task-bridge
+cp .env.example .env   # if present; otherwise create .env from the table below
+```
+
+Generate long random secrets; never reuse passwords or tokens from elsewhere:
+
+```sh
+openssl rand -hex 32   # run once per secret below
+```
+
+Minimum `.env` (see [Configuration](#configuration) for the full table):
+
+```dotenv
+# API tokens, one per scope, all different
+READ_TOKEN=replace-with-a-long-random-secret
+WRITE_TOKEN=replace-with-a-different-long-random-secret
+ADMIN_TOKEN=replace-with-a-third-long-random-secret
+
+# Gateway (WAHA) + webhook
+WAHA_API_KEY=replace-with-a-long-random-secret
+WEBHOOK_HMAC_SECRET=replace-with-a-different-long-random-secret
+WAHA_DASHBOARD_USERNAME=replace-me-dashboard-user
+WAHA_DASHBOARD_PASSWORD=replace-with-a-long-random-password
+
+# Chat policy. First run: leave ALLOWED_CHAT_IDS empty and set
+# DISCOVERY_ENABLED=true to learn your group ID (discovery-first flow in
+# docs/deployment.md), then fill it in and turn discovery off. In normal
+# operation ALLOWED_CHAT_IDS must list your real group ID(s) (@g.us).
+ALLOWED_CHAT_IDS=
+DISCOVERY_ENABLED=true
+# The bridge account's own identifier: read it from the WAHA dashboard /
+# session information after pairing (the session's own "me" ID, @c.us).
+BOT_IDENTIFIERS=00000000000@c.us
+IP_ALLOWLIST=
+
+# Behaviour
+RETENTION_DAYS=90
+```
+
+### 2. Safety check before you scan any QR code
+
+Do this **before** linking the number — linking first and hardening later
+is how bridges get abused:
+
+- [ ] Dedicated number, not your personal or main business number.
+- [ ] Every group member knows an agent is joining, that **all messages
+      in the group will be stored** on your server, that the agent reads
+      the most recent 20 as context plus attachments, and agrees.
+- [ ] `ALLOWED_CHAT_IDS` contains only the groups you intend (empty only
+      during the discovery-first setup, with `DISCOVERY_ENABLED=true`;
+      never a placeholder or a group that has not consented).
+- [ ] All tokens and the webhook HMAC secret are long, random and unique.
+- [ ] Bridge binds to `127.0.0.1` (or a private interface only). It is
+      **not** reachable from the public internet. If the agent runs
+      elsewhere, reach it over a private network (e.g. a VPN / overlay
+      network) and set `IP_ALLOWLIST` — do not port-forward it.
+- [ ] WAHA's own dashboard/API is not publicly exposed either, and its
+      API key is set.
+- [ ] You have read [docs/risk-and-consent.md](docs/risk-and-consent.md)
+      and accept the account risk.
+
+### 3. Start
+
+```sh
+docker compose up -d
+curl -s http://127.0.0.1:8787/healthz
+```
+
+Then link the dedicated number by scanning the gateway's QR code from
+WhatsApp on that number's phone (*Settings → Linked devices*). WAHA
+publishes no ports in the shipped Compose file; for pairing only, add a
+temporary Compose override that publishes WAHA on host loopback
+(`127.0.0.1`) only, create the `default` session in the WAHA dashboard,
+scan the QR code, note the bridge account's own ID from the session
+information for `BOT_IDENTIFIERS`, then remove the override and restart.
+Next, discovery-first: with `DISCOVERY_ENABLED=true` and
+`ALLOWED_CHAT_IDS` empty, send any message in the group, read the group
+ID from `GET /api/admin/discovered` (admin token), put it in
+`ALLOWED_CHAT_IDS`, set `DISCOVERY_ENABLED=false`, and restart. Full
+steps with the override example: [docs/deployment.md](docs/deployment.md).
+Then @-mention the bridge account in that group and confirm a task
+appears:
+
+```sh
+curl -s -H "Authorization: Bearer $READ_TOKEN" \
+  http://127.0.0.1:8787/api/pending
+```
+
+Full walkthrough, upgrades, backup and removal:
+[docs/deployment.md](docs/deployment.md).
+
+## Configuration
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `BRIDGE_BIND_HOST` / `BRIDGE_BIND_PORT` | `127.0.0.1` / `8787` | Bind interface/port when run directly. The shipped Compose file publishes the bridge on host loopback `127.0.0.1:8787` only, and WAHA publishes no ports at all. |
+| `READ_TOKEN` | — (required) | Bearer token, `read` scope (pending/messages/media/status). |
+| `WRITE_TOKEN` | — (required) | Bearer token, `write` scope (claim/heartbeat/reply/complete/fail). |
+| `ADMIN_TOKEN` | — (required) | Bearer token, `admin` scope (allowlist, cleanup, media replies). |
+| `IP_ALLOWLIST` | empty (= disabled) | Comma-separated source IPs/CIDRs allowed to call the API. Empty disables this layer; set it when the agent connects over a private network. Second layer, not a substitute for tokens. |
+| `ALLOW_PUBLIC_BIND` | `false` | Must be `true` to bind any non-loopback address; the bridge refuses to start otherwise. The shipped Compose file sets it inside the container (host side still publishes loopback only). |
+| `DISCOVERY_ENABLED` | `false` | Setup only: records chat ID + expiry (never content) for non-allowlisted chats so you can learn group IDs via `GET /api/admin/discovered`. Turn it off once `ALLOWED_CHAT_IDS` is filled in. |
+| `WAHA_BASE_URL` / `WAHA_SESSION` | `http://waha:3000` / `default` | Gateway adapter endpoint and session name. |
+| `WAHA_API_KEY` | — (required) | Gateway API key. |
+| `WEBHOOK_HMAC_SECRET` | — (required) | Shared secret; webhook signatures are verified, unsigned webhooks are rejected. |
+| `DB_PATH` | `/data/bridge.db` (Compose volume) | SQLite database path. |
+| `RETENTION_DAYS` | `90` | Retention window, by the time records were stored (ingest time). Cleanup is **not automatic**: you must schedule `POST /api/admin/cleanup` yourself (cron example in [docs/deployment.md](docs/deployment.md)); without a schedule nothing is deleted. Attachment files live in WAHA storage (`/app/.media`) and need separate cleanup there. |
+| `CLAIM_TIMEOUT_SECONDS` | `600` | A claimed task with no heartbeat for this long returns to the queue. |
+| `ALLOWED_CHAT_IDS` / `BOT_IDENTIFIERS` | — (required) | Allowlisted chat IDs (may be empty **only** while `DISCOVERY_ENABLED=true` during first setup; required in normal operation); the bridge account's own identifier(s), from the WAHA dashboard/session info, used for @-trigger detection. |
+| `TRIGGER_KEYWORDS` | empty | Optional extra trigger keywords. Empty = @-mention/reply triggers only (reply triggering is always on, no switch). |
+| `RATE_LIMIT_PER_HOUR` / `RATE_LIMIT_MIN_INTERVAL_SECONDS` | `60` / `2` | Outbound pacing limits. Keep them low. |
+
+Environment variable names in your checkout are defined by the shipped
+`.env.example` / Compose file; if they differ from this table, the shipped
+files win and this table is a bug — please report it.
+
+## Security defaults
+
+- **Loopback by default.** The bridge binds `127.0.0.1`; binding any
+  non-loopback address requires explicit `ALLOW_PUBLIC_BIND=true`.
+- **Scoped bearer tokens.** `read` cannot reply; `write` cannot administer;
+  `admin` is for allowlist/cleanup/media-reply only. Give each consumer the
+  smallest scope it needs, and rotate tokens if one leaks.
+- **IP allowlist as a second layer** on top of tokens, for deployments where
+  the agent connects over a private network.
+- **Webhook HMAC is mandatory.** Events from the gateway that fail signature
+  verification are rejected; there is no "trust the LAN" mode.
+- **Allowlist + trigger.** No group, no task. No @-mention/reply, no
+  task. All messages in allowlisted groups are stored; agents read only
+  the most recent 20 as context. Media replies require **both**
+  `approved=true` in the request **and** the admin token. Outbound rate
+  limiting reserves slots atomically; acknowledgements and reminders do
+  not count against the agent-reply limit.
+- **No telemetry, no self-update in v0.1.** The bridge does not phone home
+  and does not fetch or execute remote code. Updates are manual and
+  reviewable (see [docs/deployment.md](docs/deployment.md)).
+- **Bounded retention — if you schedule it.** `POST /api/admin/cleanup`
+  deletes records older than `RETENTION_DAYS` by ingest time, but nothing
+  runs it for you: schedule it (e.g. cron) or nothing is ever deleted.
+  Attachment files in WAHA (`/app/.media`) are not deleted by cleanup and
+  need their own process.
+
+Threat model and hardening checklist:
+[docs/security-and-privacy.md](docs/security-and-privacy.md).
+Reporting a vulnerability: [SECURITY.md](SECURITY.md).
+
+## Muse adapter
+
+The bundled adapter connects Muse to the bridge's task queue. Its
+reference timing is **30 / 0 / 300**:
+
+| Setting | Value | Meaning |
+|---|---|---|
+| Check interval | `30` s | How often the checker polls `GET /api/pending`. |
+| Queue up time | `0` s | A queued task wakes the agent immediately; no deliberate delay. |
+| Platform Cron Job interval | `300` s | A slower platform-level fallback check, so a stalled checker cannot silently swallow tasks. |
+
+Why three numbers: polling alone can stall (sleeping VM, crashed checker),
+and a stalled checker looks exactly like "no work" — the worst failure mode
+for a group waiting on a reply. The fast check gives responsive replies,
+zero queue-up avoids artificial latency, and the 300-second platform
+fallback bounds the worst-case silence. Heartbeats
+(`POST /api/tasks/{id}/heartbeat`) plus claim timeout/handover cover the
+other direction: an agent that dies mid-task does not take the task with it.
+
+Adapter contract and how to write your own:
+[docs/adapter-development.md](docs/adapter-development.md).
+
+## Hong Kong
+
+The project name carries no "HK" and there is no Hong Kong fork — one
+codebase for everyone. Hong Kong is the *landing layer*:
+
+- **繁體中文文件**：[README.zh-HK.md](README.zh-HK.md)，以香港中小企角度寫。
+- **廣東話教學與玩法**：[muse.com.hk](https://muse.com.hk)（非官方香港 Muse
+  用戶站）— Cantonese tutorials and local usage patterns.
+- **本地部署支援**：MLDS offers paid deployment, integration and support
+  for Hong Kong SMEs that want this running on their own infrastructure
+  without operating it themselves. See [docs/support.md](docs/support.md).
+
+## Account risk (read this first)
+
+This bridge talks to WhatsApp through an **unofficial gateway** (WAHA,
+which automates a linked-device session). That is not an official WhatsApp
+Business API integration, and it may violate WhatsApp's Terms of Service.
+
+Consequences can include **rate limiting, temporary restriction, or
+permanent banning of the number** — with or without warning, and possibly
+without a useful appeal path. Low volume, human-like pacing, a dedicated
+number and genuine group consent reduce risk; **nothing eliminates it, and
+this project does not guarantee your account will not be restricted or
+banned.** If losing the number would hurt, do not link it. If you need a
+supported channel, use the official WhatsApp Business Platform instead.
+
+Before deploying, read [docs/risk-and-consent.md](docs/risk-and-consent.md):
+dedicated numbers, low-frequency operation, member consent, employer
+policy, and data retention/deletion.
+
+## Roadmap
+
+- Additional gateway adapters behind the same task semantics.
+- Optional modules (not core): announcement/notice OCR, local-LLM fast
+  preliminary replies clearly labelled as such.
+- Self-update with signed releases, backup and rollback — designed so it
+  never becomes silent remote code execution. **Not in v0.1.**
+
+Roadmap items are intentions, not commitments or dates.
+
+## Support
+
+Community support is best-effort via GitHub issues; there is no SLA.
+Paid deployment/integration/support from MLDS is separate from the
+open-source project and does not change the licence. Boundaries:
+[docs/support.md](docs/support.md).
+
+## Licence
+
+Apache License 2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Contributions are accepted under the same licence with a DCO sign-off;
+see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Trademarks
+
+WhatsApp Muse Task Bridge is an independent open-source project maintained
+by MLDS. It is unofficial and not affiliated with or endorsed by WhatsApp,
+Meta or Muse. All trademarks belong to their respective owners.
+See [docs/trademark.md](docs/trademark.md).

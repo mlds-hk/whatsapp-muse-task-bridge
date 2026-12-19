@@ -1,0 +1,107 @@
+# WhatsApp Muse Task Bridge + WAHA.
+#
+# Copy .env.example to .env, fill in every required value, then:
+#   docker compose up -d --build
+#
+# Exposure model: WAHA publishes no ports at all (bridge reaches it on
+# the internal network). For QR pairing / session creation only, use a
+# temporary compose.override.yaml that publishes WAHA on host loopback
+# (127.0.0.1:3000:3000), then remove the override and restart -- see
+# docs/deployment.md. The bridge publishes only on the host loopback,
+# so put your own reverse proxy / private network in front of it if an
+# agent elsewhere needs access.
+#
+# First run (discovery-first): leave ALLOWED_CHAT_IDS empty in .env and
+# set DISCOVERY_ENABLED=true to learn the group id, then fill it in and
+# turn discovery off. In normal operation ALLOWED_CHAT_IDS is required
+# (the bridge refuses to start empty unless discovery is on).
+
+services:
+  bridge:
+    build: .
+    restart: unless-stopped
+    environment:
+      # Inside the container the bridge binds all interfaces so the
+      # published loopback port can reach it; the host side below only
+      # ever exposes 127.0.0.1.
+      BRIDGE_BIND_HOST: "0.0.0.0"
+      BRIDGE_BIND_PORT: "8787"
+      ALLOW_PUBLIC_BIND: "true"
+      DB_PATH: /data/bridge.db
+      WAHA_BASE_URL: http://waha:3000
+      WAHA_SESSION: "${WAHA_SESSION:-default}"
+      READ_TOKEN: "${READ_TOKEN:?set READ_TOKEN in .env}"
+      WRITE_TOKEN: "${WRITE_TOKEN:?set WRITE_TOKEN in .env}"
+      ADMIN_TOKEN: "${ADMIN_TOKEN:?set ADMIN_TOKEN in .env}"
+      WEBHOOK_HMAC_SECRET: "${WEBHOOK_HMAC_SECRET:?set WEBHOOK_HMAC_SECRET in .env}"
+      WAHA_API_KEY: "${WAHA_API_KEY:?set WAHA_API_KEY in .env}"
+      # May be empty ONLY during discovery-first setup
+      # (DISCOVERY_ENABLED=true); required in normal operation.
+      ALLOWED_CHAT_IDS: "${ALLOWED_CHAT_IDS:-}"
+      BOT_IDENTIFIERS: "${BOT_IDENTIFIERS:?set BOT_IDENTIFIERS in .env}"
+      IP_ALLOWLIST: "${IP_ALLOWLIST:-}"
+      TRIGGER_KEYWORDS: "${TRIGGER_KEYWORDS:-}"
+      ACK_ENABLED: "${ACK_ENABLED:-false}"
+      ACK_TEXT: "${ACK_TEXT:-Received - working on it.}"
+      REMINDER_ENABLED: "${REMINDER_ENABLED:-false}"
+      DISCOVERY_ENABLED: "${DISCOVERY_ENABLED:-false}"
+      RETENTION_DAYS: "${RETENTION_DAYS:-90}"
+      RATE_LIMIT_PER_HOUR: "${RATE_LIMIT_PER_HOUR:-60}"
+      RATE_LIMIT_MIN_INTERVAL_SECONDS: "${RATE_LIMIT_MIN_INTERVAL_SECONDS:-2}"
+      CLAIM_TIMEOUT_SECONDS: "${CLAIM_TIMEOUT_SECONDS:-600}"
+      PENDING_REMINDER_SECONDS: "${PENDING_REMINDER_SECONDS:-300}"
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - bridge-data:/data
+    depends_on:
+      - waha
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/healthz', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  waha:
+    # amd64. On ARM64 hosts use devlikeapro/waha:gows-arm-2026.11.1.
+    image: devlikeapro/waha:gows-2026.11.1
+    restart: unless-stopped
+    environment:
+      WAHA_API_KEY: "${WAHA_API_KEY:?set WAHA_API_KEY in .env}"
+      WAHA_DASHBOARD_USERNAME: "${WAHA_DASHBOARD_USERNAME:?set WAHA_DASHBOARD_USERNAME in .env}"
+      WAHA_DASHBOARD_PASSWORD: "${WAHA_DASHBOARD_PASSWORD:?set WAHA_DASHBOARD_PASSWORD in .env}"
+      WHATSAPP_HOOK_URL: http://bridge:8787/webhook/waha
+      WHATSAPP_HOOK_HMAC_KEY: "${WEBHOOK_HMAC_SECRET:?set WEBHOOK_HMAC_SECRET in .env}"
+      # message.any includes manually sent (from-me) messages: stored
+      # as context in allowlisted groups, never triggers a task.
+      WHATSAPP_HOOK_EVENTS: message,message.any,session.status
+      # No auto-created session: create the session named by
+      # WAHA_SESSION (default "default") in the dashboard/API during
+      # pairing (docs/deployment.md); this restarts it with the
+      # container afterwards.
+      WHATSAPP_RESTART_ALL_SESSIONS: "True"
+      WHATSAPP_SWAGGER_ENABLED: "false"
+    # No published ports: WAHA is reachable only from the bridge.
+    # WAHA_API_KEY note: WAHA accepts a hashed key on its side
+    # (sha512:<hex digest>); the bridge needs the plain key. This file
+    # passes the plain value to both -- if you hash it here, keep the
+    # plain value on the bridge service and make sure the hash is the
+    # SHA-512 of exactly that plain key (docs/deployment.md).
+    volumes:
+      - waha-sessions:/app/.sessions
+      # Attachment files live here, not in the bridge database;
+      # bridge cleanup does not delete them -- prune separately.
+      - waha-media:/app/.media
+    networks:
+      - backend
+
+networks:
+  backend:
+
+volumes:
+  bridge-data:
+  waha-sessions:
+  waha-media:

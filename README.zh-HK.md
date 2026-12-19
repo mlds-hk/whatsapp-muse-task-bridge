@@ -1,0 +1,308 @@
+# WhatsApp Muse Task Bridge
+
+**自架任務橋接：俾 Muse 入到你批准嘅 WhatsApp 群組做嘢。**
+
+由 MLDS 維護。
+
+> **非官方項目；同 WhatsApp、Meta 或 Muse 無任何隸屬或背書關係。**
+> WhatsApp 同 Meta 係 Meta Platforms, Inc. 嘅商標；Muse 係其擁有人嘅商標。
+> 詳見 [docs/trademark.md](docs/trademark.md)。
+
+[English](README.md) · [架構](docs/architecture.md) ·
+[部署](docs/deployment.md) · [API](docs/api.md) ·
+[安全與私隱](docs/security-and-privacy.md) ·
+[風險與同意](docs/risk-and-consent.md)
+
+---
+
+## 呢個係咩，唔係咩
+
+市面多數 WhatsApp 自動化工具只係「閘道」（gateway）：收訊息、發訊息。
+呢個項目係閘道上面嗰層：將**已批准群組**入面嘅訊息，變成一個個
+**任務（task）**，俾 agent（經內置 adapter 接 Muse）認領、處理、
+回報心跳、交接、完成或者標記失敗——連同上下文、附件、群員同意同
+審計記錄。
+
+閘道本身只係可更換嘅 adapter。第一版用
+[WAHA](https://waha.devlike.pro/)；WAHA 唔係產品本身，任務語義唔依賴佢。
+
+呢個項目**唔係**：
+
+- WhatsApp、Meta 或 Muse 嘅官方產品、整合或者 API；
+- 群發、行銷、陌生開發工具；
+- 偷睇你唔係成員嘅群組、或者喺人唔知情下監察人嘅工具；
+- 保證唔封號嘅方案（見下面「封號風險」）。
+
+### 功能（v0.1 核心 + Muse adapter）
+
+- **白名單行先。** 只有明確批准嘅群組先可以產生任務。**已批准群組入面
+  所有訊息都會儲存**喺你部 server（唔係淨係觸發咗嗰啲），任務先有近期
+  上下文；非白名單群組嘅訊息唔會儲存（discovery 模式只記 chat ID 同
+  到期時間，唔記內容）。無「全部都聽」模式——但批准一個群即係儲存佢
+  全部訊息，群員同意必須涵蓋呢點（見
+  [docs/risk-and-consent.md](docs/risk-and-consent.md)）。
+- **明確觸發。** 要 @ 橋接帳號、或者回覆橋接訊息（回覆觸發常開，
+  無開關可以熄）先開任務。群入面普通傾偈唔會變任務——但喺已批准
+  群組入面仍然會儲存做上下文（見上）。
+- **任務生命週期。** `pending → claimed →（heartbeat）→ completed / failed`，
+  有認領逾時同**接手（handover）**：worker 死咗或者卡住，任務會返去
+  隊列，唔會靜靜雞唔見咗。
+- **上下文同附件。** 已批准群組所有訊息都會儲存；agent 讀任務上下文
+  嗰陣只會攞到**最近 20 條**（寫死上限，唔可以設定）加附件參照，
+  經 API 攞。
+- **同意同審計。** 群員要知有 agent 喺度、**群入面所有訊息都會儲存**
+  喺營運者 server、agent 會讀最近 20 條做任務上下文
+  （見 [docs/risk-and-consent.md](docs/risk-and-consent.md)）。
+  認領、回覆、管理動作都有審計記錄。
+- **分權存取。** Bearer token 分 `read` / `write` / `admin` 三種 scope，
+  IP 白名單做第二層，閘道 webhook 必須驗 HMAC，預設只 bind `127.0.0.1`。
+- **自架。** 你部 server、你個號碼、你嘅資料。SQLite 儲存、
+  Docker Compose 部署、無 telemetry、唔會偷偷連返嚟。
+
+v0.1 唔包：通告 OCR、本地 LLM 快速回覆、自我更新（self-update）。
+自我更新只係 roadmap；v0.1 唔會自己下載或者執行遠端 code。
+見「Roadmap」。
+
+## 架構
+
+```text
+ WhatsApp 群組          閘道 adapter            任務橋接（本 repo）          Agent
+ （已批准）             （v0.1 用 WAHA）         -------------------         -----
+      |                       |                        |                      |
+      |  @ 訊息               |                        |                      |
+      |---------------------->|  POST /webhook/waha    |                      |
+      |                       |  （HMAC 簽名）-------->|  白名單 + 觸發檢查   |
+      |                       |                        |  建立任務            |
+      |                       |                        |                      |
+      |                       |                        |  GET /api/pending    |
+      |                       |                        |<---------------------|
+      |                       |                        |  POST .../claim      |
+      |                       |                        |<---------------------|
+      |                       |                        |  心跳 / 上下文       |
+      |                       |                        |<-------------------->|
+      |  群內回覆             |  閘道發送 API          |  POST /api/reply     |
+      |<----------------------|<-----------------------|<---------------------|
+      |                       |                        |  complete / fail     |
+      |                       |                        |<---------------------|
+```
+
+橋接管任務狀態（SQLite）、白名單、token scope 同審計記錄；
+閘道管 WhatsApp session；agent 管做嘢本身。三部分任何一部分
+都可以換，唔使重寫另外兩部分。詳見 [docs/architecture.md](docs/architecture.md)。
+
+## 快速開始
+
+### 前置條件
+
+- 一部你控制嘅 server 或者 VM，裝咗 Docker 同 Docker Compose。
+- 一個**專用 WhatsApp 號碼**俾橋接用（強烈建議，見「封號風險」）。
+  唔好用私人號碼。
+- 一個群員知有 agent 加入、而且同意嘅群組。
+- Muse（用內置 adapter），或者你自己寫識講 [HTTP API](docs/api.md) 嘅 agent。
+
+### 1. 設定
+
+```sh
+git clone <repository-url> whatsapp-muse-task-bridge
+cd whatsapp-muse-task-bridge
+cp .env.example .env   # 如有；無就跟下表自己建 .env
+```
+
+Secret 要長、隨機、唔好重用其他地方嘅密碼或者 token：
+
+```sh
+openssl rand -hex 32   # 下面每個 secret 各行一次
+```
+
+最少要嘅 `.env`（完整表見「設定」）：
+
+```dotenv
+# API token，三種 scope 各一個，全部唔同
+READ_TOKEN=換成長隨機 secret
+WRITE_TOKEN=換成另一個長隨機 secret
+ADMIN_TOKEN=換成第三個長隨機 secret
+
+# 閘道（WAHA）+ webhook
+WAHA_API_KEY=換成長隨機 secret
+WEBHOOK_HMAC_SECRET=換成另一個長隨機 secret
+WAHA_DASHBOARD_USERNAME=replace-me-dashboard-user
+WAHA_DASHBOARD_PASSWORD=換成長隨機密碼
+
+# 群組政策。第一次：ALLOWED_CHAT_IDS 留空、DISCOVERY_ENABLED=true，
+# 用 discovery-first 流程攞群組 ID（見 docs/deployment.md），填返之後
+# 熄 discovery。正常運作時 ALLOWED_CHAT_IDS 必須填真群組 ID（@g.us）。
+ALLOWED_CHAT_IDS=
+DISCOVERY_ENABLED=true
+# 橋接帳號自己嘅 identifier：配對後喺 WAHA dashboard／session 資訊
+# 讀 session 自己嘅「me」ID（@c.us 結尾）
+BOT_IDENTIFIERS=00000000000@c.us
+IP_ALLOWLIST=
+
+# 行為
+RETENTION_DAYS=90
+```
+
+### 2. 掃 QR 之前嘅安全檢查
+
+**連結號碼之前**做晒，唔好連咗先補鑊：
+
+- [ ] 專用號碼，唔係私人或者主要業務號碼。
+- [ ] 每位群員都知有 agent 加入、知**群入面所有訊息都會儲存**喺你部
+      server、agent 讀最近 20 條做上下文加附件、而且同意。
+- [ ] `ALLOWED_CHAT_IDS` 只係你想加嘅群（只可以喺 discovery-first 設定
+      期間留空並開 `DISCOVERY_ENABLED=true`；唔好留 placeholder，
+      唔好加未同意嘅群）。
+- [ ] 所有 token 同 webhook HMAC secret 都係長、隨機、獨一無二。
+- [ ] 橋接只 bind `127.0.0.1`（或者私人介面），**唔可以**俾公網入到。
+      Agent 喺第二部機嘅話，經私人網絡（例如 VPN / overlay network）連，
+      並設定 `IP_ALLOWLIST`——唔好做 port forward。
+- [ ] WAHA 自己嘅 dashboard/API 都無公開，API key 已設定。
+- [ ] 讀咗 [docs/risk-and-consent.md](docs/risk-and-consent.md)，
+      接受帳號風險。
+
+### 3. 啟動
+
+```sh
+docker compose up -d
+curl -s http://127.0.0.1:8787/healthz
+```
+
+跟住用專用號碼部電話掃閘道 QR code 連結（WhatsApp「設定 → 已連結裝置」）。
+隨附 Compose 入面 WAHA 唔發佈任何 port；配對嗰陣先加一個臨時 Compose
+override，只喺 host loopback（`127.0.0.1`）發佈 WAHA port，入 dashboard
+建立 `default` session、掃 QR、喺 session 資訊抄低橋接帳號自己嘅 ID
+填 `BOT_IDENTIFIERS`，之後移除 override 並重啟。跟住 discovery-first：
+`DISCOVERY_ENABLED=true`、`ALLOWED_CHAT_IDS` 留空，喺群入面發任何訊息，
+用 `GET /api/admin/discovered`（admin token）攞群組 ID，填入
+`ALLOWED_CHAT_IDS`、`DISCOVERY_ENABLED=false`、重啟。完整步驟連 override
+範例見 [docs/deployment.md](docs/deployment.md)。之後喺群入面 @ 橋接帳號，
+確認任務出現：
+
+```sh
+curl -s -H "Authorization: Bearer $READ_TOKEN" \
+  http://127.0.0.1:8787/api/pending
+```
+
+完整部署、升級、備份同移除：[docs/deployment.md](docs/deployment.md)。
+
+## 設定
+
+| 變數 | 預設 | 用途 |
+|---|---|---|
+| `BRIDGE_BIND_HOST` / `BRIDGE_BIND_PORT` | `127.0.0.1` / `8787` | 直接行嗰陣 bind 邊個介面／port。隨附 Compose 只喺 host loopback `127.0.0.1:8787` 發佈橋接，WAHA 完全唔發佈 port。 |
+| `READ_TOKEN` | —（必填） | Bearer token，`read` scope（pending／messages／media／status）。 |
+| `WRITE_TOKEN` | —（必填） | Bearer token，`write` scope（claim／heartbeat／reply／complete／fail）。 |
+| `ADMIN_TOKEN` | —（必填） | Bearer token，`admin` scope（白名單、cleanup、media 回覆）。 |
+| `IP_ALLOWLIST` | 空（= 停用） | 容許呼叫 API 嘅來源 IP/CIDR，逗號分隔。留空即停用呢層；agent 經私人網絡連入先設定。第二層，唔代替 token。 |
+| `ALLOW_PUBLIC_BIND` | `false` | Bind 任何非 loopback 地址必須設 `true`，否則橋接拒絕啟動。隨附 Compose 喺 container 內設定（host 側仍然只發佈 loopback）。 |
+| `DISCOVERY_ENABLED` | `false` | 只供設定期間：記錄非白名單 chat 嘅 ID + 到期時間（唔記內容），經 `GET /api/admin/discovered` 攞群組 ID。填好 `ALLOWED_CHAT_IDS` 後熄咗佢。 |
+| `WAHA_BASE_URL` / `WAHA_SESSION` | `http://waha:3000` / `default` | 閘道 adapter 位址同 session 名。 |
+| `WAHA_API_KEY` | —（必填） | 閘道 API key。 |
+| `WEBHOOK_HMAC_SECRET` | —（必填） | 共享 secret；webhook 簽名會驗，無簽名一律拒絕。 |
+| `DB_PATH` | `/data/bridge.db`（Compose volume） | SQLite 資料庫路徑。 |
+| `RETENTION_DAYS` | `90` | 保留期，按記錄入庫時間計。Cleanup **唔會自動行**：要自己排程 `POST /api/admin/cleanup`（cron 範例見 [docs/deployment.md](docs/deployment.md)），唔排程就永遠唔刪。附件本體喺 WAHA 儲存（`/app/.media`），要另外清理。 |
+| `CLAIM_TIMEOUT_SECONDS` | `600` | 認領咗但咁耐無心跳，任務返隊列。 |
+| `ALLOWED_CHAT_IDS` / `BOT_IDENTIFIERS` | —（必填） | 白名單 chat ID（只可以喺第一次設定、`DISCOVERY_ENABLED=true` 期間留空；正常運作必填）；橋接帳號自己嘅 identifier，喺 WAHA dashboard／session 資訊攞，用嚟偵測 @ 觸發。 |
+| `TRIGGER_KEYWORDS` | 空 | 可選額外觸發關鍵字。空 = 只有 @／回覆觸發（回覆觸發常開，無開關）。 |
+| `RATE_LIMIT_PER_HOUR` / `RATE_LIMIT_MIN_INTERVAL_SECONDS` | `60` / `2` | 發送節奏上限。保持低頻。 |
+
+你 checkout 入面嘅變數名以隨附 `.env.example`／Compose 檔為準；
+如果同呢張表唔同，以隨附檔案為準，呢張表係 bug，請報告。
+
+## 安全預設
+
+- **預設 loopback。** 橋接 bind `127.0.0.1`；bind 任何非 loopback
+  地址要明確設 `ALLOW_PUBLIC_BIND=true`。
+- **Token 分 scope。** `read` 唔可以回覆；`write` 唔可以做管理；
+  `admin` 只做白名單／cleanup／media 回覆。每個使用者俾最細夠用嘅 scope，
+  漏咗就換。
+- **IP 白名單做第二層**，喺 token 之上，適合 agent 經私人網絡連入嘅部署。
+- **Webhook HMAC 必須。** 閘道事件驗唔到簽名就拒絕；無「信 LAN」模式。
+- **白名單 + 觸發。** 唔喺白名單，無任務。無 @／回覆，無任務。
+  已批准群組所有訊息都會儲存；agent 只讀最近 20 條做上下文。
+  Media 回覆要**同時**有請求入面 `approved=true` 同 admin token。
+  發送限流用原子預留；ack 同 reminder 唔計入 agent 回覆限額。
+- **無 telemetry，v0.1 無自我更新。** 橋接唔會連返嚟，
+  唔會下載或執行遠端 code。更新要人手做、可以審核
+  （見 [docs/deployment.md](docs/deployment.md)）。
+- **保留期有限——如果你有排程。** `POST /api/admin/cleanup` 按入庫
+  時間刪過咗 `RETENTION_DAYS` 嘅記錄，但無嘢會自動行佢：要自己排程
+  （例如 cron），唔排程永遠唔刪。WAHA 入面嘅附件本體（`/app/.media`）
+  唔會俾 cleanup 刪，要另外處理。
+
+威脅模型同加固清單：[docs/security-and-privacy.md](docs/security-and-privacy.md)。
+報告漏洞：[SECURITY.md](SECURITY.md)。
+
+## Muse adapter
+
+內置 adapter 將 Muse 接去橋接嘅任務隊列，參考節奏係 **30 / 0 / 300**：
+
+| 設定 | 數值 | 意思 |
+|---|---|---|
+| Check interval | `30` 秒 | 檢查器幾耐 poll 一次 `GET /api/pending`。 |
+| Queue up time | `0` 秒 | 有任務即刻喚醒 agent，唔故意等。 |
+| Platform Cron Job interval | `300` 秒 | 平台層慢速後備檢查，檢查器卡住都唔會靜靜雞吞咗任務。 |
+
+點解要三個數：淨係 poll 會卡（VM 瞓咗、檢查器死咗），而卡住同
+「無嘢做」表面一模一樣——群入面等緊回覆嗰陣，呢個係最差嘅失敗模式。
+快檢查俾反應快，queue up 0 唔加人為延遲，300 秒平台後備
+封頂最長沉默時間。心跳（`POST /api/tasks/{id}/heartbeat`）加認領
+逾時／接手就管另一邊：agent 做做吓死咗，任務唔會跟住陪葬。
+
+Adapter 合約同自寫 adapter：[docs/adapter-development.md](docs/adapter-development.md)。
+
+## 香港落地
+
+項目名唔加「HK」，亦無香港 fork——全世界同一套 code。
+香港係**落地層**：
+
+- **繁體中文文件**：即係呢份，以香港中小企角度寫。
+- **廣東話教學與玩法**：[muse.com.hk](https://muse.com.hk)
+  （非官方香港 Muse 用戶站）——廣東話教學同本地用法。
+- **本地部署支援**：MLDS 為香港中小企提供付費部署、整合同支援，
+  喺你自己基建行，但唔使自己營運。見 [docs/support.md](docs/support.md)。
+
+對中小企嚟講，實際用法通常係：一個專用號碼入公司內部群
+（例如營運、客服支援、項目群），同事 @ 一下就開任務俾 Muse
+查資料、整理文件、草擬回覆，人再確認先發出。唔好用嚟群發俾客，
+唔好用主要業務號碼，唔好喺同事唔知情下開——三樣都係自找麻煩。
+
+## 封號風險（先讀呢段）
+
+呢個橋接經**非官方閘道**（WAHA，自動化已連結裝置 session）同 WhatsApp
+溝通，唔係官方 WhatsApp Business API 整合，可能違反 WhatsApp 服務條款。
+
+後果可以係**限流、暫時限制、或者永久封號**——可以無預警，
+亦可能無有效上訴。低頻、似真人節奏、專用號碼、群員真同意，
+可以減低風險；**但無任何方法消除風險，本項目唔保證你帳號
+唔會被限制或者封禁。** 個號碼唔見得就唔好連。要受支援嘅渠道，
+請用官方 WhatsApp Business Platform。
+
+部署前請讀 [docs/risk-and-consent.md](docs/risk-and-consent.md)：
+專用號碼、低頻運作、群員同意、僱主政策、資料保留／刪除。
+
+## Roadmap
+
+- 同一套任務語義之下加其他閘道 adapter。
+- 可選模組（唔入核心）：通告 OCR、本地 LLM 快速初步回覆（會清楚標示）。
+- 有簽名發佈、備份同回滾嘅自我更新——設計上唔可以變成靜靜雞
+  執行遠端 code。**v0.1 無。**
+
+Roadmap 係意向，唔係承諾或者日期。
+
+## 支援
+
+社群支援經 GitHub issues，盡力而為，無 SLA。
+MLDS 付費部署／整合／支援同開源項目分開，唔改變授權。
+邊界見 [docs/support.md](docs/support.md)。
+
+## 授權
+
+Apache License 2.0——見 [LICENSE](LICENSE) 同 [NOTICE](NOTICE)。
+貢獻以同一授權接受，要 DCO sign-off；見 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 商標
+
+WhatsApp Muse Task Bridge 係 MLDS 維護嘅獨立開源項目，
+非官方，同 WhatsApp、Meta 或 Muse 無隸屬或背書關係。
+所有商標屬各自擁有人。見 [docs/trademark.md](docs/trademark.md)。
