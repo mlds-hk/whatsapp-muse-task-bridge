@@ -10,7 +10,7 @@
 - Bug 同功能：如果改動唔係小修小補，先開 issue 或者喺現有 issue
   留言討論——尤其涉及白名單／觸發關卡、token scope、webhook 驗證、
   任務生命週期、保留期，或者 [docs/adapter-development.zh-HK.md](docs/adapter-development.zh-HK.md)
-  入面嘅非目標（任意發送、群發、隱蔽監察、self-update）。
+  入面嘅非目標（任意發送、群發、隱蔽監察、adapter 自建更新渠道）。
 - 保安漏洞：只用私人途徑報告，見 [SECURITY.zh-HK.md](SECURITY.zh-HK.md)。
 - 文件貢獻（英文同繁體中文香港）歡迎；兩份 README 內容要保持
   實質同步。

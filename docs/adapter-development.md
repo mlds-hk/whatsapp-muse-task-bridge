@@ -27,7 +27,12 @@ POST /api/heartbeat (write) for worker liveness
 Requirements for a well-behaved agent adapter:
 
 - **Least scope.** `read` + `write` at most. Never give an agent the
-  `admin` token; allowlist/cleanup/media-reply are operator actions.
+  `admin` token by default; allowlist/cleanup/media-reply and the
+  self-update endpoints (`/api/admin/update/*`) are operator actions.
+  The one deliberate exception is an operator who wants their agent to
+  trigger signed self-updates — understand that the admin token also
+  carries allowlist/cleanup/media powers, keep the IP allowlist on,
+  and see [self-update.md](self-update.md) before doing it.
 - **Heartbeat honestly.** Heartbeat while working; hand over
   (`POST /api/tasks/{id}/handover`) when shutting down or when a task is
   out of scope, instead of letting the lease expire.
@@ -84,8 +89,13 @@ accepted as drive-by additions; propose them as issues first:
 - Bulk, broadcast or marketing sending.
 - Reading non-allowlisted groups or building group-history archives.
 - Covert monitoring, impersonation of a human, or hiding agent identity.
-- Self-update or any mechanism that downloads/executes remote code
-  without explicit operator action, signing, backup and rollback.
+- Adapter-implemented self-update, or any mechanism that
+  downloads/executes remote code outside the core's opt-in signed
+  self-update (v0.2: off by default, env-pinned sources, signature
+  verification, backup and rollback — see
+  [self-update.md](self-update.md)). Adapters must not add their own
+  update channel, repoint update sources, or hold the signing private
+  key.
 - Notice/announcement OCR or local-LLM fast replies in the core; these
   belong, if anywhere, in clearly-labelled optional modules.
 

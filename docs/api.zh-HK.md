@@ -6,7 +6,7 @@
 你自己嘅 agent 可以係另一個。閘道 webhook 只入唔出，唔係
 agent-facing 介面嘅一部分。
 
-> 呢份文件描述 v0.1 合約。如果隨附 code 同呢份文件唔一致，
+> 呢份文件描述目前合約（v0.2，包括 opt-in 自我更新）。如果隨附 code 同呢份文件唔一致，
 > 其中一個有 bug——請連同你運行緊嘅版本一齊報告。欄位層面嘅
 > schema 應該對照你部署嘅 release 確認。
 
@@ -22,7 +22,7 @@ Authorization: Bearer <token>
 |---|---|---|
 | `read` | `READ_TOKEN` | status、pending、messages、media |
 | `write` | `WRITE_TOKEN` | claim、heartbeat、handover、complete、fail、reply（文字） |
-| `admin` | `ADMIN_TOKEN` | allowlist、discovered IDs、cleanup、media replies（連 `approved=true`） |
+| `admin` | `ADMIN_TOKEN` | allowlist、discovered IDs、cleanup、media replies（連 `approved=true`）、自我更新 status／check／apply／push／rollback |
 
 規則：
 
@@ -114,7 +114,31 @@ Authorization: Bearer <token>
 | `GET` | `/api/admin/discovered` | admin | 完整 discovered chat id（只限 discovery opt-in），俾營運者可以將佢哋加入白名單；status 輸出會遮蔽 id。 |
 | `POST` | `/api/admin/cleanup` | admin | 按 ingest 時間刪除舊過 `RETENTION_DAYS` 嘅記錄。**唔係自動**——自己排程；無排程就咩都唔刪除。唔刪除 WAHA 儲存（`/app/.media`）入面嘅附件檔案；嗰啲分開清理。 |
 
-白名單更改同清理運行都有審計記錄。無審計 API endpoint；審計
+白名單更改同清理運行都有審計記錄，下面所有自我更新動作都一樣。
+
+### 自我更新（admin，opt-in，預設關閉）
+
+自我更新（v0.2）未設定 `SELF_UPDATE_ENABLED=true` 之前係停用嘅；
+停用嗰陣呢啲 endpoint 乜都唔安裝。來源（GitHub／私人 Gitea／
+agent 推送）同簽名公鑰只可寫死喺環境變數——無 API 呼叫可以改
+更新嚟自邊度、或者要用邊條金鑰簽。更新包係有簽名嘅 `tar.gz`
+（`manifest.json` + `manifest.json.sig`）；未簽／簽錯嘅包拒絕，
+fail closed。完整指南：[self-update.zh-HK.md](self-update.zh-HK.md)。
+
+| Method | Path | Scope | 用途 |
+|---|---|---|---|
+| `GET` | `/api/admin/update/status` | admin | 目前 version／commit、模式（`manual`／`agent`／`auto`）、已設定來源、保留俾回滾嘅上一版、上次檢查／更新結果。 |
+| `POST` | `/api/admin/update/check` | admin | 檢查已設定來源有無更新嘅有簽名更新包。唔安裝任何嘢；`manual` 模式唯一可用嘅更新動作。 |
+| `POST` | `/api/admin/update/apply` | admin | 由已設定來源下載同安裝：`{"source": "github"}` 或者 `{"source": "gitea"}`。 |
+| `POST` | `/api/admin/update/push` | admin | 直接上載有簽名更新包，raw `tar.gz` body 或者 JSON `{"package_base64": "..."}`。需要 `SELF_UPDATE_AGENT_PUSH_ENABLED=true`。 |
+| `POST` | `/api/admin/update/rollback` | admin | 切返去保留嘅上一版並重啟。 |
+
+成功嘅 apply／push／rollback 會備份舊 code 同資料庫、原子切換
+`current` symlink、重啟橋接（exit code 75），所以程序退出嗰陣
+連線可能中斷；經 `GET /api/admin/update/status` 同
+`GET /healthz` 確認。新版本健康檢查唔過或者 crash-loop 就自動
+回滾。自我更新係遠端執行 code：admin token 要同日常 agent
+token 分開保管。無審計 API endpoint；審計
 記錄存喺橋接資料庫，喺 host 上面本地檢查。移除群組會即刻停止
 嚟自佢嘅新任務；明確決定佢現有任務同儲存上下文點處理，同埋
 尊重成員嘅刪除要求（見 [risk-and-consent.zh-HK.md](risk-and-consent.zh-HK.md)）。
@@ -153,5 +177,5 @@ Muse adapter 用 30 / 0 / 300 時間包裝呢個迴圈（30s 檢查、
 ## 版本
 
 API 跟項目一齊版本化（見 `CHANGELOG.md`）。Breaking changes
-會喺嗰度連遷移備註指出。v0.1 無 `/v1` 前綴；如果引入一個，
+會喺嗰度連遷移備註指出。目前無 `/v1` 前綴；如果引入一個，
 舊路徑會喺移除之前記錄為 deprecated。

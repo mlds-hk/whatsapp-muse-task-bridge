@@ -23,6 +23,14 @@
 - **任務靜靜雞唔見**：worker 或者檢查器死亡，吞咗群組請求。
   防禦：認領租約、心跳、逾時接手、30/0/300 adapter 時間設定
   加獨立後備檢查。
+- **惡意或者被掉包嘅更新 code**（只喺你開啟 opt-in 自我更新
+  v0.2 嗰陣有關）：有人令橋接安裝佢揀嘅 code。防禦：自我更新
+  預設關閉；更新包必須有你設定公鑰嘅有效 RSA 簽名加逐檔
+  SHA-256（未簽／簽錯拒絕，fail closed）；來源只可寫死喺環境
+  變數，API 改唔到指向；更新 endpoint 需要 `admin` scope 並有
+  審計記錄；暫存拒絕路徑穿越／symlink 逃逸；備份舊 code 同
+  資料庫，健康檢查失敗或者 crash-loop 自動回滾，亦可人手回滾
+  去保留嘅上一版。見 [self-update.zh-HK.md](self-update.zh-HK.md)。
 - **資料過度保留**：群組內容「以防萬一」永遠保留。留意白名單群組
   入面所有訊息都會儲存；界限喺 agent 讀到幾多（最近 20 條），
   唔喺儲存幾多。防禦：保留期加一個**營運者必須排程**嘅清理
@@ -30,6 +38,14 @@
 
 範圍之外——設計防禦唔到：
 
+- **簽名私鑰、admin token 或者 release 來源被攻陷**（如果自我
+  更新已開啟）。自我更新本質上係遠端執行 code：邊個持有私鑰
+  （或者可以將有效簽名嘅包發佈去你寫死嘅來源，或者喺
+  `agent`／`auto` 運作下持有 admin token），邊個就可以喺橋接
+  container 入面執行 code。私鑰唔好放橋接 server、admin token
+  同日常 agent token 分開、來源 token 唯讀；用 `auto` 模式之前
+  諗清楚，佢會攞走逐個版本決定呢一步。見
+  [self-update.zh-HK.md](self-update.zh-HK.md#風險同加固)。
 - **主機被攻陷。** 如果攻擊者擁有行橋接／閘道部機，佢就擁有
   session、資料庫同 token。加固主機；本項目唔係替代品。
 - **惡意或者疏忽嘅營運者。** 營運者可以讀已儲存內容，亦可以以
@@ -57,7 +73,7 @@
 | 媒體回覆 | `approved=true` **同** admin scope | 檔案發出要營運者明確決定。 |
 | 保留期 | 有時間界限，營運者排程 | 清理按攝入時間刪除超出保留期嘅記錄；你要自己排程。WAHA 入面嘅附件檔案（`/app/.media`）要另外清理。 |
 | Telemetry | 無 | 唔會偷偷連返嚟，無分析。 |
-| 自我更新 | v0.1 無 | 唔下載／執行遠端程式碼。 |
+| 自我更新 | 預設關閉（v0.2，opt-in） | `SELF_UPDATE_ENABLED=false`：唔下載／執行遠端程式碼。開啟嗰陣：只裝有簽名更新包（RSA 簽名 + 逐檔 SHA-256，fail closed）、來源只可 env 寫死、admin scope endpoint、備份 + 自動／人手回滾、唔用 `docker.sock`。見 [self-update.zh-HK.md](self-update.zh-HK.md)。 |
 
 如果你削弱以上任何一項，寫低點解、幾耐，同有咩補償。
 「臨時」公開暴露好容易變成永久。
@@ -72,6 +88,13 @@
   重啟、更新消費者。
 - 閘道 session 儲存同佢嘅備份係憑證材料：加密備份、限制存取、
   永遠唔好分享。
+- 自我更新簽名金鑰：用專用 RSA 3072+ 金鑰對。**私鑰**用嚟簽
+  release，永遠唔可以喺橋接 server、git 或者 `.env` 入面；
+  離線或者放 secret store，並有備份。只有公鑰
+  （`SELF_UPDATE_PUBLIC_KEY`／`SELF_UPDATE_PUBLIC_KEY_FILE`）
+  放喺 server，而且要保護佢完整性——換咗佢就改變橋接信任邊個。
+  來源 token（`SELF_UPDATE_GITEA_TOKEN`、可選
+  `SELF_UPDATE_GITHUB_TOKEN`）必須唯讀。
 - 記錄同審計記錄唔可以含有 token。如果你喺記錄入面搵到 token，
   當佢洩漏咗咁處理並輪換。
 
@@ -87,7 +110,7 @@
   摘要）。
 - 附件參照；附件檔案本身喺 WAHA 儲存入面（`/app/.media` volume），
   經閘道攞。
-- 審計記錄（認領、回覆、管理動作、白名單改動、清理）。無審計
+- 審計記錄（認領、回覆、管理動作、白名單改動、清理，同自我更新 check／apply／push／rollback 動作）。無審計
   API endpoint；喺主機上面嘅資料庫本地檢查。
 - 白名單同設定。只供設定用嘅 discovery 模式期間，非白名單聊天嘅
   chat ID + 到期時間（永遠唔記內容）。
@@ -124,7 +147,12 @@ admin token；cron 例子見
       `/app/.media` 用同一排程清理；已驗證刪除。
 - [ ] 已開啟記錄輪換；記錄當敏感資料看待。
 - [ ] 定期檢視白名單；成員有變嗰陣重新確認同意。
-- [ ] 升級流程手動並經檢視；先讀 `CHANGELOG.md`。
+- [ ] 升級流程經檢視；先讀 `CHANGELOG.md`。如果自我更新已
+      開啟：專用簽名金鑰、私鑰一半唔上 server、來源寫死喺
+      `.env`、來源 token 唯讀、admin token 同 agent token 分開
+      保管、模式刻意揀（接受無人值守安裝先好用 `auto`）、
+      回滾試過一次。如果你唔需要佢，確認
+      `SELF_UPDATE_ENABLED=false`。
 
 ## 報告漏洞
 

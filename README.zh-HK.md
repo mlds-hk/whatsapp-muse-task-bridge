@@ -11,7 +11,8 @@
 [English](README.md) · [架構](docs/architecture.zh-HK.md) ·
 [部署](docs/deployment.zh-HK.md) · [API](docs/api.zh-HK.md) ·
 [安全與私隱](docs/security-and-privacy.zh-HK.md) ·
-[風險與同意](docs/risk-and-consent.zh-HK.md)
+[風險與同意](docs/risk-and-consent.zh-HK.md) ·
+[自我更新](docs/self-update.zh-HK.md)
 
 ---
 
@@ -53,6 +54,12 @@ Muse 連同近期群組上下文同附件認領，做緊嗰陣回報心跳，卡
 檢視——傾一次，喺群入面，Muse 喺場。呢個 repo 就係嗰層中間層，
 清理好之後開源，俾其他團隊都做到同一件事。
 
+而橋接本身住喺一部無人想日日睇住嘅 server 上面，所以佢亦可以
+自己更新自己：opt-in、有簽名嘅自我更新（v0.2）即係 container
+bootstrap 一次就夠，之後唔使有人坐喺電腦前逐個版本重新部署——
+你個 agent 喺佢平時做嘢嘅地方，就可以觸發一次經驗證、有備份同
+回滾嘅更新。
+
 ## 呢個係咩，唔係咩
 
 市面多數 WhatsApp 自動化工具只係「閘道」（gateway）：收訊息、發訊息。
@@ -71,7 +78,7 @@ Muse 連同近期群組上下文同附件認領，做緊嗰陣回報心跳，卡
 - 偷睇你唔係成員嘅群組、或者喺人唔知情下監察人嘅工具；
 - 保證唔封號嘅方案（見下面「封號風險」）。
 
-### 功能（v0.1 核心 + Muse adapter）
+### 功能（核心 + Muse adapter）
 
 - **白名單行先。** 只有明確批准嘅群組先可以產生任務。**已批准群組入面
   所有訊息都會儲存**喺你部 server（唔係淨係觸發咗嗰啲），任務先有近期
@@ -96,10 +103,16 @@ Muse 連同近期群組上下文同附件認領，做緊嗰陣回報心跳，卡
   IP 白名單做第二層，閘道 webhook 必須驗 HMAC，預設只 bind `127.0.0.1`。
 - **自架。** 你部 server、你個號碼、你嘅資料。SQLite 儲存、
   Docker Compose 部署、無 telemetry、唔會偷偷連返嚟。
+- **有簽名自我更新（v0.2，opt-in，預設關閉）。** Container
+  bootstrap 一次；之後由寫死嘅 GitHub 或者私人 Gitea release
+  原地更新，或者由你個 agent 推送有簽名更新包——驗簽名同
+  checksum、備份舊 code 同資料庫、新版本唔健康自動回滾、
+  唔用 `docker.sock`。唔使人手重新部署。見
+  [docs/self-update.zh-HK.md](docs/self-update.zh-HK.md)。
 
-v0.1 唔包：通告 OCR、本地 LLM 快速回覆、自我更新（self-update）。
-自我更新只係 roadmap；v0.1 唔會自己下載或者執行遠端 code。
-見「Roadmap」。
+唔包：通告 OCR、本地 LLM 快速回覆（見「Roadmap」）。自我更新
+由 v0.2 起已包，但嚴格 opt-in：`SELF_UPDATE_ENABLED=false`
+（預設）嗰陣，橋接永遠唔會下載或者執行遠端 code。
 
 ## 架構
 
@@ -243,6 +256,12 @@ curl -s -H "Authorization: Bearer $READ_TOKEN" \
 | `ALLOWED_CHAT_IDS` / `BOT_IDENTIFIERS` | —（必填） | 白名單 chat ID（只可以喺第一次設定、`DISCOVERY_ENABLED=true` 期間留空；正常運作必填）；橋接帳號自己嘅 identifier，喺 WAHA dashboard／session 資訊攞，用嚟偵測 @ 觸發。 |
 | `TRIGGER_KEYWORDS` | 空 | 可選額外觸發關鍵字。空 = 只有 @／回覆觸發（回覆觸發常開，無開關）。 |
 | `RATE_LIMIT_PER_HOUR` / `RATE_LIMIT_MIN_INTERVAL_SECONDS` | `60` / `2` | 發送節奏上限。保持低頻。 |
+| `SELF_UPDATE_ENABLED` / `SELF_UPDATE_MODE` | `false` / `agent` | Opt-in 有簽名自我更新（v0.2）。模式：`manual`（只查唔裝）、`agent`（admin API 觸發）、`auto`（定時檢查 + 自動裝）。見 [docs/self-update.zh-HK.md](docs/self-update.zh-HK.md)。 |
+| `SELF_UPDATE_PUBLIC_KEY` / `SELF_UPDATE_PUBLIC_KEY_FILE` | — | 更新包必須用嚟簽名嘅 RSA 公鑰（PEM 內嵌或者檔案）。未簽／簽錯嘅包一律拒絕。 |
+| `SELF_UPDATE_GITHUB_REPO`（加可選 `SELF_UPDATE_GITHUB_TOKEN`） | — | 寫死嘅 GitHub 更新來源，`owner/name`。來源只可 env 設定，API 改唔到指向。 |
+| `SELF_UPDATE_GITEA_BASE_URL` / `SELF_UPDATE_GITEA_REPO` / `SELF_UPDATE_GITEA_TOKEN` | — | 寫死嘅私人 Gitea 更新來源；token 唯讀。 |
+| `SELF_UPDATE_AGENT_PUSH_ENABLED` | `false` | 容許你個 agent 經 `POST /api/admin/update/push` 推送有簽名更新包。 |
+| `SELF_UPDATE_DIR` / `SELF_UPDATE_AUTO_INTERVAL_SECONDS` / `SELF_UPDATE_MAX_PACKAGE_BYTES` / `SELF_UPDATE_HEALTH_TIMEOUT_SECONDS` | `/data/app`／見 `.env.example` | 更新目錄、auto 檢查間隔、更新包大小上限、自動回滾前嘅健康檢查逾時。 |
 
 你 checkout 入面嘅變數名以隨附 `.env.example`／Compose 檔為準；
 如果同呢張表唔同，以隨附檔案為準，呢張表係 bug，請報告。
@@ -260,9 +279,13 @@ curl -s -H "Authorization: Bearer $READ_TOKEN" \
   已批准群組所有訊息都會儲存；agent 只讀最近 20 條做上下文。
   Media 回覆要**同時**有請求入面 `approved=true` 同 admin token。
   發送限流用原子預留；ack 同 reminder 唔計入 agent 回覆限額。
-- **無 telemetry，v0.1 無自我更新。** 橋接唔會連返嚟，
-  唔會下載或執行遠端 code。更新要人手做、可以審核
-  （見 [docs/deployment.zh-HK.md](docs/deployment.zh-HK.md)）。
+- **無 telemetry；自我更新係 opt-in 而且有簽名。** 橋接唔會
+  連返嚟。自我更新（v0.2）預設關閉；開啟嗰陣，只會安裝用你
+  設定嘅金鑰簽名、嚟自環境變數寫死來源嘅更新包，連備份同
+  回滾——因為自我更新即係遠端執行 code，簽名金鑰同 admin
+  token 要相應保管。無論開定關，人手、可審核嘅更新都照樣得
+  （見 [docs/self-update.zh-HK.md](docs/self-update.zh-HK.md) 同
+  [docs/deployment.zh-HK.md](docs/deployment.zh-HK.md)）。
 - **保留期有限——如果你有排程。** `POST /api/admin/cleanup` 按入庫
   時間刪過咗 `RETENTION_DAYS` 嘅記錄，但無嘢會自動行佢：要自己排程
   （例如 cron），唔排程永遠唔刪。WAHA 入面嘅附件本體（`/app/.media`）
@@ -323,8 +346,9 @@ Adapter 合約同自寫 adapter：[docs/adapter-development.zh-HK.md](docs/adapt
 
 - 同一套任務語義之下加其他閘道 adapter。
 - 可選模組（唔入核心）：通告 OCR、本地 LLM 快速初步回覆（會清楚標示）。
-- 有簽名發佈、備份同回滾嘅自我更新——設計上唔可以變成靜靜雞
-  執行遠端 code。**v0.1 無。**
+- ~~有簽名發佈、備份同回滾嘅自我更新~~——**v0.2 已完成**
+  （opt-in、預設關閉；GitHub／私人 Gitea／agent 推送三個來源，
+  自動同人手回滾）。見 [docs/self-update.zh-HK.md](docs/self-update.zh-HK.md)。
 
 Roadmap 係意向，唔係承諾或者日期。
 

@@ -25,7 +25,7 @@ proof-of-concept 或 secret 放入公開 issue，喺私人渠道建立之前，
 報告請包括：
 
 - 受影響版本／commit 同組件（bridge 核心、Muse adapter、
-  gateway adapter、部署檔案、有保安影響嘅文件）。
+  gateway adapter、自我更新、部署檔案、有保安影響嘅文件）。
 - 影響：攻擊者得到咩（任務注入、上下文洩漏、以 bridge 身份
   回覆、管理動作、session 被攻陷……），同佢哋事先需要咩存取權。
 - 只用**合成資料**嘅重現步驟。
@@ -48,7 +48,7 @@ secret 本身。
 
 | 版本 | 支援 |
 |---|---|
-| 0.1.x（最新發佈） | 有——保安修復先落呢度。 |
+| 0.2.x（最新發佈） | 有——保安修復先落呢度。 |
 | 較舊／未發佈 snapshot | 冇——請升級到最新發佈。 |
 
 第一次公開發佈之前，只有目前嘅開發 snapshot 存在；報告嗰陣
@@ -65,6 +65,11 @@ secret 本身。
 - 連結私人／主要號碼；帳號被限制或封號。
 - 未經群員同意加群組。
 - 主機、或者 agent／model 供應商帳號被攻陷。
+- 開啟 opt-in 自我更新之後，失去簽名私鑰、admin token 或者
+  寫死 release 來源嘅控制；揀 `auto` 模式但唔接受無人值守
+  安裝。（令未簽／簽錯更新包安裝到、經 API 改到來源指向、
+  或者逃出暫存目錄嘅缺陷**屬於**範圍之內——請報告。見
+  [docs/self-update.zh-HK.md](docs/self-update.zh-HK.md)。）
 
 不過，如果**預設值或文件**令一個謹慎嘅營運者部署出唔安全嘅
 設定，咁就屬於範圍之內——請報告。
@@ -77,3 +82,5 @@ secret 本身。
 - 如果 commit 咗 secret：先 rotate，再清理歷史。Rotate 先係
   真正封住個窿嘅動作。
 - Test fixtures 只用合成資料。
+- 自我更新簽名私鑰永遠唔 commit、永遠唔放上 bridge server；
+  嗰度只部署公鑰。

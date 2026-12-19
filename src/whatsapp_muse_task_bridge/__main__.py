@@ -12,6 +12,7 @@ from .config import Config
 from .core import BridgeService
 from .server import create_server
 from .store import Store
+from .updater import UpdateError, UpdateManager
 from .waha import WahaGateway
 
 
@@ -32,7 +33,19 @@ def main() -> int:
         max_media_bytes=config.media_max_bytes,
     )
     service = BridgeService(config, store, gateway)
-    server = create_server(config, service)
+    updater = None
+    if config.self_update_enabled:
+        try:
+            updater = UpdateManager(
+                config,
+                audit=lambda actor, action, detail: store.audit(
+                    actor, action, detail),
+            )
+        except (UpdateError, OSError) as exc:
+            print(f"self-update configuration error: {exc}", file=sys.stderr)
+            return 2
+        updater.start_auto_loop()
+    server = create_server(config, service, updater)
     host, port = server.server_address[0], server.server_address[1]
     print(f"whatsapp-muse-task-bridge listening on {host}:{port}", flush=True)
     try:

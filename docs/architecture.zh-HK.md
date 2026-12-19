@@ -118,17 +118,70 @@ Queue up time 0、Platform Cron Job 後備 300s）；理由寫喺 README。
 | 閘道 → 橋接 webhook | 強制 HMAC 簽名驗證；session 唔吻合就忽略。 |
 | Agent → 橋接 API | 分 scope 嘅 bearer token（`read`/`write`/`admin`）+ 可選 IP 白名單（留空 = 停用）；預設 bind `127.0.0.1`，非 loopback 要 `ALLOW_PUBLIC_BIND=true`。 |
 | 橋接 → 閘道 | 閘道 API key；閘道唔公開暴露。 |
-| 營運者 → admin scope | `admin` token 用於白名單、已發現 ID、清理；媒體回覆另外要 `approved=true`。 |
+| 營運者 → admin scope | `admin` token 用於白名單、已發現 ID、清理、自我更新 check／apply／push／rollback；媒體回覆另外要 `approved=true`。 |
+| 更新來源 → 橋接 | 只喺自我更新開啟嗰陣：來源 env 寫死、RSA 簽名更新包 + 逐檔 SHA-256 fail-closed 驗證、admin scope 觸發（或者明確 `auto` 模式）、備份 + 回滾。 |
 | 群員 → 任務 | 白名單 + @ 觸發 + 群員同意（流程，唔係程式碼）。 |
 
 橋接唔可以暴露俾公眾互聯網。如果 agent 喺另一部機上面行，
 經私人網絡連接，同將佢嘅來源 IP 加入白名單。見
 [deployment.zh-HK.md](deployment.zh-HK.md)。
 
-## 刻意唔包嘅嘢（v0.1）
+## 自我更新（v0.2，opt-in，預設關閉）
 
-- **自我更新（self-update）。** 唔下載或者執行遠端程式碼。只係
-  路線圖，而且只會喺有簽名發佈、備份同回滾嘅情況下先做。
+自我更新原地換橋接自己嘅 code，令 container bootstrap 一次就夠，
+唔使逐個版本重新部署。未設定 `SELF_UPDATE_ENABLED=true` 之前佢
+係停用嘅；停用嗰陣，橋接永遠唔下載或者執行遠端程式碼。
+
+```text
+ 寫死來源（只可 env 設定）        橋接（admin scope，有審計記錄）
+ ------------------------        ---------------------------------
+ GitHub release        ──┐
+ 私人 Gitea release    ──┼──► 驗 RSA 簽名 + 逐檔 SHA-256
+ agent 推送（上載      ──┘    暫存（拒路徑穿越／symlink 逃逸）
+   有簽名更新包）             compileall + 版本檢查
+                              備份舊 code + 資料庫
+                              原子切換 `current` symlink
+                              exit 75 ──► wrapper／Docker 重啟
+                                            │
+                              wrapper 行 SELF_UPDATE_DIR/current
+                              （`current` 唔存在就行 image code）
+                                            │
+                              健康？── 唔健康／crash-loop ──► 自動回滾
+                                 │ 健康                        去上一版
+                              保留上一版俾人手回滾
+```
+
+- **Wrapper 執行模型。** Image entrypoint 係一個 wrapper：
+  `SELF_UPDATE_DIR/current`（預設 `/data/app/current`）存在就
+  行佢，唔存在就行 image 內置 code。更新換 `current` symlink，
+  以 exit code 75 退出，俾 wrapper／Docker restart policy 重新
+  啟動。唔用 `docker.sock`、唔用 Docker API：橋接只可以換自己
+  data volume 入面自己嘅 code。
+- **一種更新包格式，三個來源。** GitHub release
+  （`SELF_UPDATE_GITHUB_REPO`）、私人 Gitea
+  （`SELF_UPDATE_GITEA_BASE_URL`／`SELF_UPDATE_GITEA_REPO`，
+  唯讀 token）、agent API 推送（`SELF_UPDATE_AGENT_PUSH_ENABLED`），
+  送嘅都係同一個有簽名 `tar.gz`：`manifest.json`（version、
+  commit、逐檔 SHA-256）加 `manifest.json.sig`（RSA PKCS#1 v1.5，
+  SHA-256），用 `SELF_UPDATE_PUBLIC_KEY`／
+  `SELF_UPDATE_PUBLIC_KEY_FILE` 驗證。未簽／簽錯嘅包拒絕，
+  fail closed。
+- **來源 env 寫死。** 無 API 呼叫可以改更新嚟自邊度、或者要用
+  邊條金鑰簽；改要喺 server 編輯 `.env` 並重啟。
+- **模式。** `SELF_UPDATE_MODE=manual` 只查唔裝；`agent`（預設）
+  喺 admin scope API 要求嗰陣安裝；`auto` 每隔
+  `SELF_UPDATE_AUTO_INTERVAL_SECONDS` 檢查並無人值守安裝
+  （明確 opt-in，風險最高）。
+- **回滾係管線一部分**，唔係事後補救：切換前備份、喺
+  `SELF_UPDATE_HEALTH_TIMEOUT_SECONDS` 內健康檢查、失敗或者
+  crash-loop 自動回滾、保留上一版俾
+  `POST /api/admin/update/rollback`。
+
+自我更新本質上係遠端執行 code；威脅模型同營運者責任見
+[self-update.zh-HK.md](self-update.zh-HK.md) 同
+[security-and-privacy.zh-HK.md](security-and-privacy.zh-HK.md)。
+
+## 刻意唔包嘅嘢
 - **通告／公告 OCR** 同**本地 LLM 快速回覆。** 將來可能做嘅可選
   模組，永遠唔係核心，而且任何自動初步回覆都必須標明係咁。
 - **多租戶／託管 SaaS。** 一個營運者、一個橋接、佢哋嘅群組。

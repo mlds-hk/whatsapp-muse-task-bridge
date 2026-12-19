@@ -26,8 +26,12 @@ POST /api/heartbeat (write) for worker liveness
 
 一個守規矩嘅 agent adapter 要做到：
 
-- **最小 scope。** 最多 `read` + `write`。永遠唔好俾 agent
-  `admin` token；白名單／清理／media 回覆都係營運者嘅動作。
+- **最小 scope。** 最多 `read` + `write`。預設永遠唔好俾 agent
+  `admin` token；白名單／清理／media 回覆同自我更新 endpoint
+  （`/api/admin/update/*`）都係營運者嘅動作。唯一刻意例外係
+  營運者想俾 agent 觸發有簽名自我更新——要明白 admin token
+  同時帶住白名單／cleanup／media 權力、保持 IP 白名單開啟，
+  做之前先睇 [self-update.zh-HK.md](self-update.zh-HK.md)。
 - **誠實回報心跳。** 做緊嘢嗰陣回報心跳；關機或者任務唔喺範圍之內
   嗰陣就交接（`POST /api/tasks/{id}/handover`），唔好等 lease 過期。
 - **唔好靜靜雞死咗。** 將一個快速檢查配一個獨立、慢啲嘅兜底，
@@ -79,8 +83,11 @@ POST /api/heartbeat (write) for worker liveness
 - 群發、廣播或者行銷發送。
 - 讀取非白名單群組，或者建立群組歷史封存。
 - 秘密監察、冒充真人，或者隱藏 agent 身份。
-- 自我更新，或者任何未經營運者明確操作、簽署、備份同回滾就下載／
-  執行遠端 code 嘅機制。
+- Adapter 自己實作自我更新，或者任何喺核心 opt-in 有簽名自我
+  更新（v0.2：預設關閉、來源 env 寫死、驗簽名、備份同回滾——
+  見 [self-update.zh-HK.md](self-update.zh-HK.md)）以外下載／
+  執行遠端 code 嘅機制。Adapter 唔可以加自己嘅更新渠道、
+  改更新來源指向，或者持有簽名私鑰。
 - 喺核心入面做通告／公告 OCR 或者本地 LLM 快速回覆；呢啲如果要做，
   應該放喺清楚標明嘅可選模組入面。
 

@@ -17,9 +17,15 @@ Route / scope map:
     POST /api/reply/media               admin (base64 media)
     POST /api/admin/cleanup             admin (retention)
     POST /api/admin/allowlist           admin (add a chat id)
+    GET  /api/admin/update/status       admin (self-update status)
+    POST /api/admin/update/check        admin (query configured sources)
+    POST /api/admin/update/apply        admin ({source: github|gitea})
+    POST /api/admin/update/push         admin (signed package upload)
+    POST /api/admin/update/rollback     admin (back to previous release)
 
-There is deliberately no self-update endpoint: upgrading means pulling
-a new image / release, not executing code fetched at runtime.
+Self-update is opt-in (SELF_UPDATE_ENABLED, default off) and only
+ever installs RSA-signed packages from env-configured sources or an
+admin push; see docs/self-update.md.
 
 The IP allowlist guards the API routes. The webhook is guarded by its
 HMAC signature instead, because the gateway usually lives on a
@@ -51,6 +57,7 @@ from .core import (
     mask_chat_id,
 )
 from .gateway import GatewayError
+from .updater import UpdateError, UpdateManager
 
 _TASK_ACTION = re.compile(r"^/api/tasks/(\d+)/(heartbeat|handover|complete|fail)$")
 
@@ -71,6 +78,7 @@ class _Handler(BaseHTTPRequestHandler):
     # Injected by create_server.
     config: Config
     service: BridgeService
+    updater: UpdateManager | None = None
 
     # ------------------------------------------------------------------
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
@@ -98,7 +106,7 @@ class _Handler(BaseHTTPRequestHandler):
         before a single body byte is read."""
         limit = self.config.max_request_bytes
         if max_bytes is not None:
-            limit = min(limit, max_bytes)
+            limit = max_bytes
         raw_length = self.headers.get("Content-Length")
         if raw_length is None:
             return b""
@@ -169,6 +177,10 @@ class _Handler(BaseHTTPRequestHandler):
                         limit = _int_query(query, "limit", 50)
                         messages = self.service.messages(chat_id, limit=limit)
                         self._send_json(200, {"ok": True, "messages": messages})
+            elif path == "/api/admin/update/status":
+                if self._authorise(Scope.ADMIN):
+                    self._send_json(200, {"ok": True,
+                                          **self._require_updater().status()})
             elif path == "/api/admin/discovered":
                 if self._authorise(Scope.ADMIN):
                     self._send_json(
@@ -196,6 +208,8 @@ class _Handler(BaseHTTPRequestHandler):
                         )
             else:
                 self._error(404, "not found")
+        except UpdateError as exc:
+            self._error(409, _safe_message(exc))
         except NotAllowedError:
             self._error(403, "chat is not on the allowlist")
         except NotFoundError:
@@ -239,6 +253,12 @@ class _Handler(BaseHTTPRequestHandler):
                     body = self._read_json()
                     if body is not None:
                         self._handle_reply_media(body)
+            elif path in ("/api/admin/update/check",
+                          "/api/admin/update/apply",
+                          "/api/admin/update/push",
+                          "/api/admin/update/rollback"):
+                if self._authorise(Scope.ADMIN):
+                    self._handle_update(path)
             elif path == "/api/admin/cleanup":
                 if self._authorise(Scope.ADMIN):
                     body = self._read_json()
@@ -279,6 +299,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._error(403, "not allowed")
         except NotFoundError:
             self._error(404, "not found")
+        except UpdateError as exc:
+            self._error(409, _safe_message(exc))
         except RateLimitedError:
             self._error(429, "rate limit reached for this chat")
         except BridgeError as exc:
@@ -287,6 +309,50 @@ class _Handler(BaseHTTPRequestHandler):
             self._error(502, "gateway request failed")
 
     # ------------------------------------------------------------------
+    def _require_updater(self) -> UpdateManager:
+        if self.updater is None:
+            raise UpdateError("self-update is disabled "
+                              "(set SELF_UPDATE_ENABLED=true to opt in)")
+        return self.updater
+
+    def _handle_update(self, path: str) -> None:
+        updater = self._require_updater()
+        actor = f"admin@{self.client_address[0]}"
+        if path.endswith("/push"):
+            body = self._read_body(
+                max_bytes=self.config.self_update_max_package_bytes)
+            if body is None:
+                return
+            package = body
+            if body[:1] == b"{":
+                try:
+                    parsed = json.loads(body.decode("utf-8"))
+                    package = base64.b64decode(
+                        str(parsed.get("package_base64") or ""),
+                        validate=True)
+                except (ValueError, UnicodeDecodeError,
+                        binascii.Error):
+                    self._error(400, "package_base64 is not valid base64")
+                    return
+            result = updater.push(package, actor=actor)
+            self._send_json(200, {"ok": True, **result})
+            return
+        body = self._read_json()
+        if body is None:
+            return
+        if path.endswith("/check"):
+            result = updater.check(actor=actor)
+        elif path.endswith("/rollback"):
+            result = updater.rollback(actor=actor)
+        else:  # apply: source name only -- URLs/repos come from env.
+            forbidden = {"url", "repo", "base_url", "asset_url"} & set(body)
+            if forbidden:
+                raise UpdateError(
+                    "update source locations come from env only; "
+                    f"refusing request fields: {sorted(forbidden)}")
+            result = updater.apply(str(body.get("source") or ""), actor=actor)
+        self._send_json(200, {"ok": True, **result})
+
     def _handle_webhook(self) -> None:
         body = self._read_body(max_bytes=WEBHOOK_MAX_BODY_BYTES)
         if body is None:
@@ -393,8 +459,13 @@ class _Server(ThreadingHTTPServer):
         super().handle_error(request, client_address)
 
 
-def create_server(config: Config, service: BridgeService) -> ThreadingHTTPServer:
+def create_server(
+    config: Config,
+    service: BridgeService,
+    updater: UpdateManager | None = None,
+) -> ThreadingHTTPServer:
     handler = type(
-        "BoundHandler", (_Handler,), {"config": config, "service": service}
+        "BoundHandler", (_Handler,),
+        {"config": config, "service": service, "updater": updater},
     )
     return _Server((config.bind_host, config.bind_port), handler)

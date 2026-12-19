@@ -6,7 +6,7 @@ HTTP JSON API of the bridge core. The Muse adapter is one client of this
 API; your own agent can be another. Gateway webhooks are inbound-only and
 not part of the agent-facing surface.
 
-> This document describes the v0.1 contract. If the shipped code and this
+> This document describes the current contract (v0.2, including opt-in self-update). If the shipped code and this
 > document disagree, that is a bug in one of them — please report it with
 > the version you are running. Field-level schemas should be confirmed
 > against the release you deploy.
@@ -23,7 +23,7 @@ Authorization: Bearer <token>
 |---|---|---|
 | `read` | `READ_TOKEN` | status, pending, messages, media |
 | `write` | `WRITE_TOKEN` | claim, heartbeat, handover, complete, fail, reply (text) |
-| `admin` | `ADMIN_TOKEN` | allowlist, discovered IDs, cleanup, media replies (with `approved=true`) |
+| `admin` | `ADMIN_TOKEN` | allowlist, discovered IDs, cleanup, media replies (with `approved=true`), self-update status/check/apply/push/rollback |
 
 Rules:
 
@@ -123,7 +123,35 @@ pending reminders do not count against the agent-reply limit.
 | `GET` | `/api/admin/discovered` | admin | Full discovered chat ids (discovery opt-in only) so the operator can allowlist them; status output masks ids. |
 | `POST` | `/api/admin/cleanup` | admin | Delete records older than `RETENTION_DAYS` by ingest time. **Not automatic** — schedule it yourself; unscheduled, nothing is deleted. Does not delete attachment files in WAHA storage (`/app/.media`); clean those separately. |
 
-Allowlist changes and cleanup runs are audit-logged. There is no audit
+Allowlist changes and cleanup runs are audit-logged, as are all
+self-update actions below.
+
+### Self-update (admin, opt-in, off by default)
+
+Self-update (v0.2) is disabled unless `SELF_UPDATE_ENABLED=true`; with
+it off these endpoints install nothing. Sources (GitHub / private
+Gitea / agent push) and the signing public key are pinned in
+environment variables only — no API call can change where updates come
+from or which key they must be signed with. Packages are signed
+`tar.gz` files (`manifest.json` + `manifest.json.sig`); unsigned or
+wrongly signed packages are rejected, fail closed. Full guide:
+[self-update.md](self-update.md).
+
+| Method | Path | Scope | Purpose |
+|---|---|---|---|
+| `GET` | `/api/admin/update/status` | admin | Current version/commit, mode (`manual`/`agent`/`auto`), configured sources, previous version retained for rollback, last check/update result. |
+| `POST` | `/api/admin/update/check` | admin | Check the configured source(s) for a newer signed package. Installs nothing; the only update action available in `manual` mode. |
+| `POST` | `/api/admin/update/apply` | admin | Download and install from a configured source: `{"source": "github"}` or `{"source": "gitea"}`. |
+| `POST` | `/api/admin/update/push` | admin | Upload a signed package directly, raw `tar.gz` body or JSON `{"package_base64": "..."}`. Requires `SELF_UPDATE_AGENT_PUSH_ENABLED=true`. |
+| `POST` | `/api/admin/update/rollback` | admin | Switch back to the retained previous version and restart. |
+
+A successful apply/push/rollback backs up the old code and database,
+atomically switches the `current` symlink, and restarts the bridge
+(exit code 75), so the connection may close as the process exits;
+confirm via `GET /api/admin/update/status` and `GET /healthz`. If the
+new version fails its health check or crash-loops, it rolls back
+automatically. Self-update is remote code execution: keep the admin
+token separate from day-to-day agent tokens. There is no audit
 API endpoint; the audit log lives in the bridge database and is
 inspected locally on the host. Removing a group
 stops new tasks from it immediately; decide explicitly what
@@ -166,6 +194,6 @@ the mechanism differs.
 ## Versioning
 
 The API is versioned with the project (see `CHANGELOG.md`). Breaking
-changes are called out there with migration notes. There is no `/v1`
-prefix in v0.1; if one is introduced, old paths will be documented as
+changes are called out there with migration notes. There is currently no `/v1`
+prefix; if one is introduced, old paths will be documented as
 deprecated before removal.

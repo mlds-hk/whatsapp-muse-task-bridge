@@ -8,6 +8,7 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 COPY src ./src
+COPY wrapper.py ./wrapper.py
 
 RUN addgroup -S bridge && adduser -S bridge -G bridge \
     && mkdir -p /data && chown bridge:bridge /data
@@ -19,4 +20,6 @@ EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/healthz', timeout=4)"
 
-CMD ["python", "-m", "whatsapp_muse_task_bridge"]
+# Wrapper runs /data/app/current when a self-update is installed,
+# otherwise the image-bundled code; see docs/self-update.md.
+CMD ["python", "wrapper.py"]

@@ -11,7 +11,7 @@ maintained by MLDS under the Apache License 2.0.
   is non-trivial — especially anything touching the allowlist/trigger
   gate, token scopes, webhook verification, task lifecycle, retention,
   or the non-goals in [docs/adapter-development.md](docs/adapter-development.md)
-  (arbitrary sending, bulk messaging, covert monitoring, self-update).
+  (arbitrary sending, bulk messaging, covert monitoring, adapter-built update channels).
 - Security vulnerabilities: private route only, see [SECURITY.md](SECURITY.md).
 - Documentation contributions (English and 繁體中文香港） are welcome;
   keep the two READMEs substantively in sync.

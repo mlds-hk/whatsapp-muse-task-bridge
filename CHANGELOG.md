@@ -52,6 +52,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Action, avoiding its EULA/licence-key requirement; actions upgraded
   to current Node 24 majors and pinned to full-length commit SHAs.
 
+## [0.2.0] - 2026-12-19
+
+### Added
+
+- **Opt-in signed self-update** (disabled by default,
+  `SELF_UPDATE_ENABLED=false`). The image wrapper runs
+  `SELF_UPDATE_DIR/current` (default `/data/app/current`) when present
+  and the baked-in code otherwise, so the container is bootstrapped
+  once and later updates swap code in place and restart via exit code
+  75 — no redeploy, no `docker.sock`.
+- Three update sources delivering one signed `tar.gz` package format
+  (`manifest.json` with version/commit/per-file SHA-256, plus
+  `manifest.json.sig`, RSA PKCS#1 v1.5 over SHA-256): GitHub releases
+  (`SELF_UPDATE_GITHUB_REPO`, optional `SELF_UPDATE_GITHUB_TOKEN`),
+  private Gitea (`SELF_UPDATE_GITEA_BASE_URL` /
+  `SELF_UPDATE_GITEA_REPO` / read-only `SELF_UPDATE_GITEA_TOKEN`), and
+  agent API push (`SELF_UPDATE_AGENT_PUSH_ENABLED`,
+  `POST /api/admin/update/push`, raw `tar.gz` or JSON
+  `package_base64`). Sources are pinned in environment variables only;
+  the API cannot repoint them.
+- Signature verification against `SELF_UPDATE_PUBLIC_KEY` /
+  `SELF_UPDATE_PUBLIC_KEY_FILE`; unsigned or wrongly signed packages
+  are rejected (fail closed). `scripts/sign_release.py` builds and
+  signs release packages.
+- Update pipeline: signature + checksum verification, staging unpack
+  with path-traversal/symlink rejection, `compileall` and version
+  checks, backup of old code and database, atomic `current` symlink
+  switch, restart, health check with automatic rollback on failure or
+  crash-loop, retained previous version, and manual rollback.
+- Modes via `SELF_UPDATE_MODE`: `manual` (check only), `agent`
+  (admin-API-triggered, default), `auto` (scheduled check and install
+  every `SELF_UPDATE_AUTO_INTERVAL_SECONDS`, explicit opt-in).
+- Admin endpoints (admin scope, audit-logged):
+  `GET /api/admin/update/status`, `POST /api/admin/update/check`,
+  `POST /api/admin/update/apply`, `POST /api/admin/update/push`,
+  `POST /api/admin/update/rollback`.
+- Documentation: new `docs/self-update.md` /
+  `docs/self-update.zh-HK.md`, and README, deployment, security,
+  architecture, API, adapter and SECURITY docs updated in English and
+  繁體中文（香港）.
+
 ## [0.1.0] - Unreleased
 
 First release: core + Muse adapter. Not yet published; the date and the

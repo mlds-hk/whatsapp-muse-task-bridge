@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ipaddress
 import os
+import re
 from dataclasses import dataclass
 from typing import Mapping
 from urllib.parse import urlparse
@@ -54,6 +55,9 @@ _BOUNDS = {
     "gateway_timeout_seconds": (1, 120),
     "max_request_bytes": (1024, 128 * 1024 * 1024),
     "discovery_ttl_seconds": (60, 7 * 86400),
+    "self_update_max_package_bytes": (65536, 256 * 1024 * 1024),
+    "self_update_auto_interval_seconds": (300, 7 * 86400),
+    "self_update_health_timeout_seconds": (5, 600),
 }
 
 
@@ -99,6 +103,23 @@ class Config:
     rate_limit_min_interval_seconds: int = 2
     claim_timeout_seconds: int = 600
     pending_reminder_seconds: int = 300
+
+    # Self-update (opt-in; default off). Source locations come from
+    # env only -- the API can never redirect updates elsewhere.
+    self_update_enabled: bool = False
+    self_update_mode: str = "agent"  # manual | agent | auto
+    self_update_dir: str = "/data/app"
+    self_update_public_key: str = ""
+    self_update_public_key_file: str = ""
+    self_update_github_repo: str = ""
+    self_update_github_token: str = ""
+    self_update_gitea_base_url: str = ""
+    self_update_gitea_repo: str = ""
+    self_update_gitea_token: str = ""
+    self_update_agent_push_enabled: bool = False
+    self_update_max_package_bytes: int = 32 * 1024 * 1024
+    self_update_auto_interval_seconds: int = 3600
+    self_update_health_timeout_seconds: int = 60
 
     # ------------------------------------------------------------------
     @classmethod
@@ -181,6 +202,30 @@ class Config:
             pending_reminder_seconds=integer(
                 "PENDING_REMINDER_SECONDS", defaults.pending_reminder_seconds
             ),
+            self_update_enabled=boolean("SELF_UPDATE_ENABLED"),
+            self_update_mode=text(
+                "SELF_UPDATE_MODE", defaults.self_update_mode).lower(),
+            self_update_dir=text(
+                "SELF_UPDATE_DIR", defaults.self_update_dir),
+            self_update_public_key=source.get(
+                "SELF_UPDATE_PUBLIC_KEY", "").strip(),
+            self_update_public_key_file=text("SELF_UPDATE_PUBLIC_KEY_FILE"),
+            self_update_github_repo=text("SELF_UPDATE_GITHUB_REPO"),
+            self_update_github_token=text("SELF_UPDATE_GITHUB_TOKEN"),
+            self_update_gitea_base_url=text("SELF_UPDATE_GITEA_BASE_URL"),
+            self_update_gitea_repo=text("SELF_UPDATE_GITEA_REPO"),
+            self_update_gitea_token=text("SELF_UPDATE_GITEA_TOKEN"),
+            self_update_agent_push_enabled=boolean(
+                "SELF_UPDATE_AGENT_PUSH_ENABLED"),
+            self_update_max_package_bytes=integer(
+                "SELF_UPDATE_MAX_PACKAGE_BYTES",
+                defaults.self_update_max_package_bytes),
+            self_update_auto_interval_seconds=integer(
+                "SELF_UPDATE_AUTO_INTERVAL_SECONDS",
+                defaults.self_update_auto_interval_seconds),
+            self_update_health_timeout_seconds=integer(
+                "SELF_UPDATE_HEALTH_TIMEOUT_SECONDS",
+                defaults.self_update_health_timeout_seconds),
         )
         if errors:
             raise ValueError("; ".join(errors))
@@ -252,6 +297,43 @@ class Config:
             errors.append("WAHA_BASE_URL must not contain credentials")
         if parsed.query or parsed.fragment:
             errors.append("WAHA_BASE_URL must not contain a query or fragment")
+
+        if self.self_update_mode not in ("manual", "agent", "auto"):
+            errors.append("SELF_UPDATE_MODE must be manual, agent or auto")
+        if self.self_update_enabled:
+            if not (self.self_update_public_key
+                    or self.self_update_public_key_file):
+                errors.append(
+                    "SELF_UPDATE_PUBLIC_KEY or SELF_UPDATE_PUBLIC_KEY_FILE "
+                    "is required when SELF_UPDATE_ENABLED=true")
+            if not (self.self_update_github_repo
+                    or self.self_update_gitea_repo
+                    or self.self_update_agent_push_enabled):
+                errors.append(
+                    "self-update needs a source: SELF_UPDATE_GITHUB_REPO, "
+                    "SELF_UPDATE_GITEA_REPO or "
+                    "SELF_UPDATE_AGENT_PUSH_ENABLED=true")
+            if not self.self_update_dir:
+                errors.append("SELF_UPDATE_DIR must not be empty")
+        for name, repo in (
+            ("SELF_UPDATE_GITHUB_REPO", self.self_update_github_repo),
+            ("SELF_UPDATE_GITEA_REPO", self.self_update_gitea_repo),
+        ):
+            if repo and not re.fullmatch(
+                    r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+                errors.append(f"{name} must look like owner/name")
+        if self.self_update_gitea_repo and not self.self_update_gitea_base_url:
+            errors.append(
+                "SELF_UPDATE_GITEA_BASE_URL is required with "
+                "SELF_UPDATE_GITEA_REPO")
+        if self.self_update_gitea_base_url:
+            gitea = urlparse(self.self_update_gitea_base_url)
+            if gitea.scheme not in ("http", "https") or not gitea.hostname:
+                errors.append(
+                    "SELF_UPDATE_GITEA_BASE_URL must be an http(s) URL")
+            if gitea.username or gitea.password:
+                errors.append(
+                    "SELF_UPDATE_GITEA_BASE_URL must not contain credentials")
 
         for name, (low, high) in _BOUNDS.items():
             value = getattr(self, name)

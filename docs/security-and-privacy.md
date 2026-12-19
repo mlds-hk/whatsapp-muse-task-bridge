@@ -26,6 +26,17 @@ In scope — the design defends against:
 - **Silent task loss**: worker or checker death swallowing group requests.
   Defences: claim leases, heartbeat, timeout handover, 30/0/300 adapter
   timing with an independent fallback check.
+- **Malicious or substituted update code** (only relevant if you enable
+  opt-in self-update, v0.2): someone getting the bridge to install code
+  they chose. Defences: self-update off by default; packages must carry
+  a valid RSA signature from your configured public key plus per-file
+  SHA-256 checksums (unsigned/wrongly signed rejected, fail closed);
+  sources pinned in environment variables only — the API cannot repoint
+  them; update endpoints require the `admin` scope and are audit-logged;
+  staging rejects path traversal/symlink escapes; old code and database
+  are backed up, with automatic rollback on failed health check or
+  crash-loop and manual rollback to the retained previous version. See
+  [self-update.md](self-update.md).
 - **Data over-retention**: group content kept forever "just in case".
   Note all messages in allowlisted groups are stored; the bound is on
   what the agent reads (most recent 20), not on what is stored.
@@ -34,6 +45,15 @@ In scope — the design defends against:
 
 Out of scope — the design cannot defend against:
 
+- **A compromised signing private key, admin token, or release
+  source**, if self-update is enabled. Self-update is remote code
+  execution by design: whoever holds the private key (or can publish a
+  validly signed package to your pinned source, or holds the admin
+  token in `agent`/`auto` operation) can run code in the bridge
+  container. Keep the private key off the bridge server, the admin
+  token separate from day-to-day agent tokens, source tokens read-only,
+  and think twice before `auto` mode, which removes the per-release
+  decision. See [self-update.md](self-update.md#risks-and-hardening).
 - **A compromised host.** If an attacker owns the machine running the
   bridge/gateway, they own the session, the database and the tokens.
   Harden the host; this project is not a substitute.
@@ -63,7 +83,7 @@ Out of scope — the design cannot defend against:
 | Media replies | `approved=true` **and** admin scope | Files out need an explicit operator decision. |
 | Retention | Time-bounded, operator-scheduled | Cleanup deletes beyond the window by ingest time; you must schedule it. Attachment files in WAHA (`/app/.media`) need separate cleanup. |
 | Telemetry | None | No phone-home, no analytics. |
-| Self-update | None in v0.1 | No remote code download/execution. |
+| Self-update | Off by default (v0.2, opt-in) | `SELF_UPDATE_ENABLED=false`: no remote code download/execution. Enabled: signed packages only (RSA signature + per-file SHA-256, fail closed), sources pinned in env only, admin-scope endpoints, backup + automatic/manual rollback, no `docker.sock`. See [self-update.md](self-update.md). |
 
 If you weaken any of these, write down why, for how long, and what
 compensates. "Temporarily" public exposure has a way of becoming
@@ -80,6 +100,14 @@ permanent.
   Rotation: update `.env`, restart, update consumers.
 - Gateway session storage and its backups are credential material:
   encrypt backups, restrict access, never share.
+- Self-update signing keys: use a dedicated RSA 3072+ key pair. The
+  **private** key signs releases and must never be on the bridge
+  server, in git, or in `.env`; store it offline/in a secret store with
+  a backup. Only the public key (`SELF_UPDATE_PUBLIC_KEY` /
+  `SELF_UPDATE_PUBLIC_KEY_FILE`) lives on the server, and its integrity
+  must be protected — replacing it changes what the bridge trusts.
+  Source tokens (`SELF_UPDATE_GITEA_TOKEN`, optional
+  `SELF_UPDATE_GITHUB_TOKEN`) must be read-only.
 - Logs and audit records must not contain tokens. If you find a token in
   a log, treat it as leaked and rotate.
 
@@ -96,7 +124,7 @@ Stored on your infrastructure, in the bridge database:
 - Attachment references; the attachment files themselves live in WAHA
   storage (`/app/.media` volume), fetched via the gateway.
 - Audit log (claims, replies, admin actions, allowlist changes,
-  cleanup). There is no audit API endpoint; inspect it locally in the
+  cleanup, and self-update check/apply/push/rollback actions). There is no audit API endpoint; inspect it locally in the
   database on the host.
 - Allowlist and configuration. During setup-only discovery mode, chat
   IDs + expiry for non-allowlisted chats (never content).
@@ -137,7 +165,13 @@ this before consenting. See [risk-and-consent.md](risk-and-consent.md).
       deletion verified.
 - [ ] Log rotation on; logs treated as sensitive.
 - [ ] Allowlist reviewed regularly; consent re-confirmed when members change.
-- [ ] Upgrade process manual and reviewed; `CHANGELOG.md` read first.
+- [ ] Upgrade process reviewed; `CHANGELOG.md` read first. If
+      self-update is enabled: dedicated signing key with the private
+      half off-server, sources pinned in `.env`, source tokens
+      read-only, admin token held separately from agent tokens, mode
+      chosen deliberately (`auto` only if you accept unattended
+      installs), rollback tested once. If you do not need it, confirm
+      `SELF_UPDATE_ENABLED=false`.
 
 ## Reporting vulnerabilities
 

@@ -4,6 +4,9 @@
 
 Self-hosted, single-operator deployment with Docker Compose. The bridge
 and gateway run on infrastructure you control; nothing phones home.
+The one exception is opt-in self-update (v0.2, off by default): if you
+enable it, the bridge fetches signed update packages from the source
+you pinned in `.env` — see [self-update.md](self-update.md).
 
 > Read [risk-and-consent.md](risk-and-consent.md) before linking a number,
 > and [security-and-privacy.md](security-and-privacy.md) before exposing
@@ -54,6 +57,9 @@ table is in the README; the security-critical ones:
   list the consented group ID(s) and discovery must be off.
 - `IP_ALLOWLIST` empty means disabled. Binding any non-loopback address
   (direct runs) requires `ALLOW_PUBLIC_BIND=true`.
+- Self-update variables (`SELF_UPDATE_*`) are optional and off by
+  default; see [Upgrading](#upgrading) and
+  [self-update.md](self-update.md) before setting any of them.
 
 `.env` contains secrets: keep it out of version control, restrict file
 permissions (`chmod 600 .env`), and never paste it into issues or chats.
@@ -231,6 +237,10 @@ group waiting on a reply.
   attachments actually delete.
 - **Token rotation:** change the token in `.env`, restart the bridge,
   update the consumer. Rotate immediately if a token may have leaked.
+  The same applies to the self-update source tokens
+  (`SELF_UPDATE_GITHUB_TOKEN`, `SELF_UPDATE_GITEA_TOKEN` — keep them
+  read-only); the signing **private** key never lives on this server,
+  only the public key does.
 - **Allowlist hygiene:** remove groups that no longer consent or no longer
   need the agent. Consent is revocable; removal must be prompt.
 
@@ -252,8 +262,12 @@ effectively a copy of the linked device; protect it accordingly.
 
 ## Upgrading
 
-v0.1 has **no self-update** and never fetches or executes remote code.
-Upgrade manually and reviewably:
+Two ways, your choice. **Manual** (always available, and the only way
+while self-update is off): upgrade reviewably yourself. **Self-update**
+(v0.2, opt-in, off by default): bootstrap once, then install signed
+packages in place without redeploying.
+
+### Manual upgrade
 
 ```sh
 git fetch && git log --oneline HEAD..origin/main   # read what changed
@@ -266,7 +280,53 @@ curl -s http://127.0.0.1:8787/healthz
 
 Check `CHANGELOG.md` for breaking changes and migration notes before
 upgrading, and re-run the smoke test in a throwaway group if the gateway
-or task lifecycle changed.
+or task lifecycle changed. Deploying a fresh image also resets the
+bridge to the image's baked-in code if `SELF_UPDATE_DIR/current` is
+absent (for example after wiping the data volume); the wrapper prefers
+`current` when it exists.
+
+### Opt-in signed self-update (v0.2)
+
+With self-update enabled, the image wrapper runs
+`SELF_UPDATE_DIR/current` (default `/data/app/current`) when present
+and the image code otherwise. An update verifies the package signature
+and checksums, stages and sanity-checks the new code, backs up the old
+code and database, atomically switches the `current` symlink, and
+exits with code 75 so Docker restarts it on the new code — no
+`docker.sock`, no redeploy. If the new version fails its health check
+or crash-loops it rolls back automatically; the previous version is
+retained for manual rollback.
+
+Enable it in `.env` (full guide, signing steps and troubleshooting:
+[self-update.md](self-update.md)):
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `SELF_UPDATE_ENABLED` | `false` | Master switch; off = never downloads or installs. |
+| `SELF_UPDATE_MODE` | `agent` | `manual` check-only / `agent` API-triggered / `auto` scheduled install. |
+| `SELF_UPDATE_PUBLIC_KEY` / `SELF_UPDATE_PUBLIC_KEY_FILE` | — | RSA public key update packages must be signed with. |
+| `SELF_UPDATE_GITHUB_REPO` (+ optional `SELF_UPDATE_GITHUB_TOKEN`) | — | Pinned GitHub source (`owner/name`). |
+| `SELF_UPDATE_GITEA_BASE_URL` / `SELF_UPDATE_GITEA_REPO` / `SELF_UPDATE_GITEA_TOKEN` | — | Pinned private-Gitea source; read-only token. |
+| `SELF_UPDATE_AGENT_PUSH_ENABLED` | `false` | Allow signed packages pushed via the admin API. |
+| `SELF_UPDATE_DIR` | `/data/app` | Versions, `current` symlink, staging, backups (persistent volume). |
+| `SELF_UPDATE_AUTO_INTERVAL_SECONDS` / `SELF_UPDATE_MAX_PACKAGE_BYTES` / `SELF_UPDATE_HEALTH_TIMEOUT_SECONDS` | see `.env.example` | Auto-check interval, package size cap, health timeout before rollback. |
+
+Enabling steps, in order:
+
+1. Generate a dedicated RSA 3072+ signing key pair **off** this server
+   (`openssl genpkey` example in [self-update.md](self-update.md));
+   private key stays off-server, public key goes on the server.
+2. Set the public key and exactly the source(s) you want in `.env`.
+   Sources are env-pinned only — no API call can repoint them.
+3. Set `SELF_UPDATE_ENABLED=true`, start with `SELF_UPDATE_MODE=manual`
+   or `agent`, and restart once (the bootstrap).
+4. Verify `GET /api/admin/update/status` and
+   `POST /api/admin/update/check` before the first apply; keep the
+   admin token separate from day-to-day agent tokens.
+
+Self-update is remote code execution by design: read the risk section
+of [self-update.md](self-update.md) before enabling, and think twice
+before `auto` mode.
 
 ## Removal / decommissioning
 

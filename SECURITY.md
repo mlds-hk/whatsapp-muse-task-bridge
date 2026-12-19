@@ -27,7 +27,8 @@ channel is established.
 Please include:
 
 - Affected version/commit and component (bridge core, Muse adapter,
-  gateway adapter, deployment files, docs with security impact).
+  gateway adapter, self-update, deployment files, docs with security
+  impact).
 - Impact: what an attacker gains (task injection, context disclosure,
   reply as the bridge, admin actions, session compromise, …) and what
   access they need first.
@@ -53,7 +54,7 @@ so; do not send the secret itself.
 
 | Version | Supported |
 |---|---|
-| 0.1.x (latest release) | Yes — security fixes land here first. |
+| 0.2.x (latest release) | Yes — security fixes land here first. |
 | Older / unreleased snapshots | No — upgrade to the latest release. |
 
 Before the first public release, only the current development snapshot
@@ -71,6 +72,12 @@ The following are deployment/operator issues; see
 - Linking a personal/main number; account restriction or banning.
 - Adding groups without member consent.
 - Compromise of the host machine or of the agent/model provider account.
+- Enabling opt-in self-update and then losing control of its signing
+  private key, admin token, or pinned release source; choosing `auto`
+  mode without accepting unattended installs. (A flaw that lets an
+  unsigned/wrongly signed package install, repoints a source via the
+  API, or escapes the staging directory **is** in scope — report it.
+  See [docs/self-update.md](docs/self-update.md).)
 
 That said, if the **defaults or documentation** lead a careful operator
 into an insecure deployment, that is in scope — report it.
@@ -83,3 +90,5 @@ into an insecure deployment, that is in scope — report it.
 - If a secret is committed: rotate it first, then purge history.
   Rotation is what actually closes the hole.
 - Test fixtures use synthetic data only.
+- The self-update signing private key is never committed and never
+  placed on a bridge server; only the public key is deployed there.

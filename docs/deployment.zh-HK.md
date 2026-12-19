@@ -3,7 +3,9 @@
 [English](deployment.md)
 
 用 Docker Compose 自架、單一營運者部署。橋接同閘道喺你控制嘅
-基礎設施上面行；唔會偷偷連返嚟。
+基礎設施上面行；唔會偷偷連返嚟。唯一例外係 opt-in 自我更新
+（v0.2，預設關閉）：如果你開啟佢，橋接會由你喺 `.env` 寫死嘅
+來源攞有簽名更新包——見 [self-update.zh-HK.md](self-update.zh-HK.md)。
 
 > 連結號碼之前先讀 [risk-and-consent.zh-HK.md](risk-and-consent.zh-HK.md)，
 > 暴露任何嘢出 loopback 之外之前先讀
@@ -51,6 +53,9 @@ cp .env.example .env
   必須關閉。
 - `IP_ALLOWLIST` 留空即係停用。Bind 任何非 loopback 地址
   （直接運行）需要 `ALLOW_PUBLIC_BIND=true`。
+- 自我更新變數（`SELF_UPDATE_*`）係可選、預設關閉；設定任何
+  一個之前，先睇[升級](#升級)同
+  [self-update.zh-HK.md](self-update.zh-HK.md)。
 
 `.env` 含有 secret：唔好將佢放入版本控制，限制檔案權限
 （`chmod 600 .env`），永遠唔好將佢貼入 issue 或者聊天入面。
@@ -217,7 +222,10 @@ curl -s -H "Authorization: Bearer $ADMIN_TOKEN" \
   清理刪除；按同一個排程修剪嗰個 volume（例如刪除舊過你保留
   窗口嘅檔案），同埋驗證舊附件真係刪除到。
 - **Token 輪替：** 更改 `.env` 入面嘅 token，重啟橋接，更新
-  使用者。如果 token 可能外洩，即刻輪替。
+  使用者。如果 token 可能外洩，即刻輪替。自我更新來源 token
+  （`SELF_UPDATE_GITHUB_TOKEN`、`SELF_UPDATE_GITEA_TOKEN`——保持
+  唯讀）都一樣；簽名**私鑰**永遠唔放喺呢部 server，只有公鑰
+  放喺度。
 - **白名單衛生：** 移除唔再同意或者唔再需要 agent 嘅群組。
   同意可以撤回；移除必須迅速。
 
@@ -238,8 +246,11 @@ linked device 嘅副本；要相應保護佢。
 
 ## 升級
 
-v0.1 **無自我更新**，永遠唔會 fetch 或者執行遠端 code。
-手動、可審視咁升級：
+兩種方法，你揀。**人手**（永遠得，自我更新關閉嗰陣係唯一方法）：
+自己可審視咁升級。**自我更新**（v0.2，opt-in，預設關閉）：
+bootstrap 一次，之後原地安裝有簽名更新包，唔使重新部署。
+
+### 人手升級
 
 ```sh
 git fetch && git log --oneline HEAD..origin/main   # read what changed
@@ -252,6 +263,52 @@ curl -s http://127.0.0.1:8787/healthz
 
 升級之前檢查 `CHANGELOG.md` 有無 breaking changes 同遷移備註，
 如果閘道或者任務生命週期改咗，喺即棄群組重跑 smoke test。
+部署新 image 亦會喺 `SELF_UPDATE_DIR/current` 唔存在嗰陣（例如
+清走 data volume 之後）將橋接重設去 image 內置 code；`current`
+存在嗰陣 wrapper 優先行佢。
+
+### Opt-in 有簽名自我更新（v0.2）
+
+開啟自我更新之後，image wrapper 喺 `SELF_UPDATE_DIR/current`
+（預設 `/data/app/current`）存在嗰陣行佢，唔存在就行 image
+code。更新會驗證更新包簽名同 checksum、暫存同基本檢查新 code、
+備份舊 code 同資料庫、原子切換 `current` symlink，然後以 exit
+code 75 退出，俾 Docker 用新 code 重啟——唔用 `docker.sock`、
+唔使重新部署。新版本健康檢查唔過或者 crash-loop 就自動回滾；
+上一版會保留，俾人手回滾。
+
+喺 `.env` 啟用（完整指南、簽名步驟同故障排查見
+[self-update.zh-HK.md](self-update.zh-HK.md)）：
+
+| 變數 | 預設 | 用途 |
+|---|---|---|
+| `SELF_UPDATE_ENABLED` | `false` | 總開關；關閉 = 永遠唔下載、唔安裝。 |
+| `SELF_UPDATE_MODE` | `agent` | `manual` 只查唔裝／`agent` API 觸發／`auto` 定時自動裝。 |
+| `SELF_UPDATE_PUBLIC_KEY` / `SELF_UPDATE_PUBLIC_KEY_FILE` | — | 更新包必須用嚟簽名嘅 RSA 公鑰。 |
+| `SELF_UPDATE_GITHUB_REPO`（加可選 `SELF_UPDATE_GITHUB_TOKEN`） | — | 寫死嘅 GitHub 來源（`owner/name`）。 |
+| `SELF_UPDATE_GITEA_BASE_URL` / `SELF_UPDATE_GITEA_REPO` / `SELF_UPDATE_GITEA_TOKEN` | — | 寫死嘅私人 Gitea 來源；唯讀 token。 |
+| `SELF_UPDATE_AGENT_PUSH_ENABLED` | `false` | 容許經 admin API 推送有簽名更新包。 |
+| `SELF_UPDATE_DIR` | `/data/app` | 版本、`current` symlink、暫存、備份（持久 volume）。 |
+| `SELF_UPDATE_AUTO_INTERVAL_SECONDS` / `SELF_UPDATE_MAX_PACKAGE_BYTES` / `SELF_UPDATE_HEALTH_TIMEOUT_SECONDS` | 見 `.env.example` | Auto 檢查間隔、更新包大小上限、回滾前健康檢查逾時。 |
+
+啟用步驟，按次序：
+
+1. 喺呢部 server **以外**產生專用 RSA 3072+ 簽名金鑰對
+   （`openssl genpkey` 範例見
+   [self-update.zh-HK.md](self-update.zh-HK.md)）；私鑰留喺
+   server 以外，公鑰放上 server。
+2. 喺 `.env` 設定公鑰同你想要嘅來源（只設定嗰啲）。來源只可
+   env 寫死——無 API 呼叫可以改指向。
+3. 設定 `SELF_UPDATE_ENABLED=true`，先用
+   `SELF_UPDATE_MODE=manual` 或者 `agent`，重啟一次
+   （bootstrap）。
+4. 第一次 apply 之前，先驗證 `GET /api/admin/update/status`
+   同 `POST /api/admin/update/check`；admin token 同日常 agent
+   token 分開保管。
+
+自我更新本質上係遠端執行 code：啟用之前讀
+[self-update.zh-HK.md](self-update.zh-HK.md) 嘅風險段，用
+`auto` 模式之前諗清楚。
 
 ## 移除 / 退役
 

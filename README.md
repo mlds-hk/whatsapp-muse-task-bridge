@@ -11,7 +11,7 @@ Maintained by [MLDS](https://www.mlds.com.hk).
 [繁體中文（香港）](README.zh-HK.md) · [Architecture](docs/architecture.md) ·
 [Deployment](docs/deployment.md) · [API](docs/api.md) ·
 [Security & privacy](docs/security-and-privacy.md) ·
-[Risk & consent](docs/risk-and-consent.md)
+[Risk & consent](docs/risk-and-consent.md) · [Self-update](docs/self-update.md)
 
 ---
 
@@ -62,6 +62,12 @@ and naming choices, product UI reviews — discussed once, in the group,
 with Muse in the room. This repo is that middle layer, cleaned up and
 open-sourced so other teams can do the same.
 
+And because the bridge itself lives on a server nobody wants to babysit,
+it can also update itself: opt-in, signed self-update (v0.2) means you
+bootstrap the container once and nobody has to sit at a computer
+redeploying it for every release — your agent can trigger a verified
+update, with backup and rollback, from wherever it already works.
+
 ## What this is — and what it is not
 
 Most WhatsApp automation tools are *gateways*: they send and receive
@@ -83,7 +89,7 @@ This is **not**:
 - a guarantee against account restriction or banning (see
   [Account risk](#account-risk-read-this-first)).
 
-### Features (v0.1 core + Muse adapter)
+### Features (core + Muse adapter)
 
 - **Allowlist first.** Only explicitly allowlisted groups can create tasks.
   **All messages in an allowlisted group are stored** on your server (not
@@ -114,10 +120,18 @@ This is **not**:
   verification on gateway webhooks, and a default bind of `127.0.0.1`.
 - **Self-hosted.** Your server, your number, your data. SQLite storage,
   Docker Compose deployment, no telemetry, no phone-home.
+- **Signed self-update (v0.2, opt-in, off by default).** Bootstrap the
+  container once; afterwards update in place from a pinned GitHub or
+  private-Gitea release, or a signed package pushed by your agent —
+  signature and checksum verified, old code and database backed up,
+  automatic rollback if the new version is unhealthy, and no
+  `docker.sock`. Nobody redeploys by hand. See
+  [docs/self-update.md](docs/self-update.md).
 
-Not in v0.1: notice/announcement OCR, local-LLM fast replies, and
-self-update. Self-update is on the roadmap only; v0.1 never downloads or
-executes remote code on its own. See [Roadmap](#roadmap).
+Not included: notice/announcement OCR and local-LLM fast replies (see
+[Roadmap](#roadmap)). Self-update is included since v0.2 but strictly
+opt-in: with `SELF_UPDATE_ENABLED=false` (the default) the bridge never
+downloads or executes remote code.
 
 ## Architecture
 
@@ -274,6 +288,12 @@ Full walkthrough, upgrades, backup and removal:
 | `ALLOWED_CHAT_IDS` / `BOT_IDENTIFIERS` | — (required) | Allowlisted chat IDs (may be empty **only** while `DISCOVERY_ENABLED=true` during first setup; required in normal operation); the bridge account's own identifier(s), from the WAHA dashboard/session info, used for @-trigger detection. |
 | `TRIGGER_KEYWORDS` | empty | Optional extra trigger keywords. Empty = @-mention/reply triggers only (reply triggering is always on, no switch). |
 | `RATE_LIMIT_PER_HOUR` / `RATE_LIMIT_MIN_INTERVAL_SECONDS` | `60` / `2` | Outbound pacing limits. Keep them low. |
+| `SELF_UPDATE_ENABLED` / `SELF_UPDATE_MODE` | `false` / `agent` | Opt-in signed self-update (v0.2). Modes: `manual` (check only), `agent` (admin-API-triggered), `auto` (scheduled check + install). See [docs/self-update.md](docs/self-update.md). |
+| `SELF_UPDATE_PUBLIC_KEY` / `SELF_UPDATE_PUBLIC_KEY_FILE` | — | RSA public key (PEM inline or file) that update packages must be signed with. Unsigned/wrongly signed packages are rejected. |
+| `SELF_UPDATE_GITHUB_REPO` (+ optional `SELF_UPDATE_GITHUB_TOKEN`) | — | Pinned GitHub update source, `owner/name`. Sources are env-only; the API cannot repoint them. |
+| `SELF_UPDATE_GITEA_BASE_URL` / `SELF_UPDATE_GITEA_REPO` / `SELF_UPDATE_GITEA_TOKEN` | — | Pinned private-Gitea update source; token read-only. |
+| `SELF_UPDATE_AGENT_PUSH_ENABLED` | `false` | Allow your agent to push a signed update package via `POST /api/admin/update/push`. |
+| `SELF_UPDATE_DIR` / `SELF_UPDATE_AUTO_INTERVAL_SECONDS` / `SELF_UPDATE_MAX_PACKAGE_BYTES` / `SELF_UPDATE_HEALTH_TIMEOUT_SECONDS` | `/data/app` / see `.env.example` | Update directory, auto-check interval, package size cap, health-check timeout before automatic rollback. |
 
 Environment variable names in your checkout are defined by the shipped
 `.env.example` / Compose file; if they differ from this table, the shipped
@@ -296,9 +316,14 @@ files win and this table is a bug — please report it.
   `approved=true` in the request **and** the admin token. Outbound rate
   limiting reserves slots atomically; acknowledgements and reminders do
   not count against the agent-reply limit.
-- **No telemetry, no self-update in v0.1.** The bridge does not phone home
-  and does not fetch or execute remote code. Updates are manual and
-  reviewable (see [docs/deployment.md](docs/deployment.md)).
+- **No telemetry; self-update is opt-in and signed.** The bridge does
+  not phone home. Self-update (v0.2) is off by default; when enabled it
+  only installs packages signed with your configured key, from sources
+  pinned in environment variables, with backup and rollback — because
+  self-update is remote code execution, treat the signing key and admin
+  token accordingly. Manual, reviewable updates remain available either
+  way (see [docs/self-update.md](docs/self-update.md) and
+  [docs/deployment.md](docs/deployment.md)).
 - **Bounded retention — if you schedule it.** `POST /api/admin/cleanup`
   deletes records older than `RETENTION_DAYS` by ingest time, but nothing
   runs it for you: schedule it (e.g. cron) or nothing is ever deleted.
@@ -366,8 +391,10 @@ policy, and data retention/deletion.
 - Additional gateway adapters behind the same task semantics.
 - Optional modules (not core): announcement/notice OCR, local-LLM fast
   preliminary replies clearly labelled as such.
-- Self-update with signed releases, backup and rollback — designed so it
-  never becomes silent remote code execution. **Not in v0.1.**
+- ~~Self-update with signed releases, backup and rollback~~ — **done in
+  v0.2** (opt-in, off by default; GitHub / private Gitea / agent-push
+  sources, automatic and manual rollback). See
+  [docs/self-update.md](docs/self-update.md).
 
 Roadmap items are intentions, not commitments or dates.
 
