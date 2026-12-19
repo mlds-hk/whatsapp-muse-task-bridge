@@ -161,6 +161,15 @@ audit log. The gateway owns the WhatsApp session. The agent owns the work.
 Any of the three can be replaced without rewriting the other two.
 Details: [docs/architecture.md](docs/architecture.md).
 
+**Where it runs:** the bridge and WAHA live in Docker on a machine
+you control — a Linux server, a Synology NAS (Container Manager), a
+mini PC, or a VM you control. Muse runs elsewhere and connects to
+the bridge API over a private network (the reference deployment uses
+[Tailscale](https://tailscale.com/): Muse reaches the maintainer's
+own server over their tailnet). No public IP, no port-forwarding,
+nothing exposed to the internet; WAHA is never exposed at all. See
+[Where it runs](docs/deployment.md#where-it-runs).
+
 ## Ask your agent to install it
 
 Most people will not install this by hand — they will ask their AI

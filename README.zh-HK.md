@@ -141,6 +141,14 @@ bootstrap 一次就夠，之後唔使有人坐喺電腦前逐個版本重新部�
 閘道管 WhatsApp session；agent 管做嘢本身。三部分任何一部分
 都可以換，唔使重寫另外兩部分。詳見 [docs/architecture.zh-HK.md](docs/architecture.zh-HK.md)。
 
+**行喺邊：**橋接同 WAHA 喺你自己控制嘅機上面用 Docker 行——
+Linux server、Synology NAS（Container Manager）、mini PC，或者你
+控制嘅 VM 都得。Muse 喺另一邊，經私人網絡連入橋接 API（參考
+部署用 [Tailscale](https://tailscale.com/)：Muse 經維護者自己個
+tailnet 連入佢部 server）。唔使公網 IP、唔使 port-forward、任何
+嘢都唔暴露去公網；WAHA 更加永遠唔暴露。詳見
+[行喺邊](docs/deployment.zh-HK.md#行喺邊)。
+
 ## 叫你個 agent 裝
 
 多數人唔會自己人手裝——佢哋會叫自己個 AI agent 裝。呢個 repo

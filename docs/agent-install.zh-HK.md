@@ -41,10 +41,18 @@
   佢接受封號風險。）
 - 白名單加邊個（啲）群？群員係咪全部同意有 agent 加入、同意群
   入面所有訊息儲存？
-- 裝喺邊度（佢控制嘅 server/VM）？佢係咪同意只行 loopback／
-  私人網絡，永遠唔公開？
+- 裝喺邊度——Linux server、Synology NAS（Container Manager）、
+  mini PC，定係佢控制嘅 VM？（見
+  [deployment.zh-HK.md](deployment.zh-HK.md#行喺邊)。）用 NAS
+  嘅話，確認型號／CPU 架構（x86 定 ARM 決定 WAHA image tag），
+  同 volume 會放喺有備份嘅儲存上面。
+- 你（agent）點連入橋接 API？參考形狀係私人網絡——主機同 agent
+  部機之間行 Tailscale，只將橋接嘅 loopback port 暴露俾
+  tailnet。確認主機已經（或者將會）喺主人個 tailnet／私人網絡
+  上面，佢同意只行 loopback／私人網絡、永遠唔公開。唔准提議開
+  公網 port 代替；無私人網絡路徑就停低問。
 
-預期：三樣都有明確答案。任何一樣未定，停喺呢度。
+預期：以上全部有明確答案。任何一樣未定，停喺呢度。
 
 ## 第 1 步——檢查前置條件
 
@@ -207,7 +215,30 @@ curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 http://127.0.0.1:3000 || e
 預期：任務建立 → 認領 → 回覆 → 完成，逾時路徑將任務交返
 pending。
 
-## 第 8 步——交收
+## 第 8 步——驗證私人網絡連通 🛑
+
+橋接必須俾 agent 經私人網絡連到——而且其他任何人都連唔到。喺
+agent 嗰邊嘅私人網絡上面試（唔係主機 loopback，更加唔准經公網
+地址）：
+
+```sh
+curl -s http://<私人網絡地址>:8787/healthz
+curl -s -H "Authorization: Bearer $READ_TOKEN" \
+  http://<私人網絡地址>:8787/api/pending
+```
+
+（用 Tailscale Serve 嘅話，地址係主機嘅 tailnet 名／HTTPS
+endpoint；用主人喺第 0 步定好嗰種形式。Token 喺主機 `.env`
+或者你自己嘅 secret store 讀——唔准叫主人喺 chat 貼出嚟。）
+
+預期：`/healthz` 回 OK，`/api/pending` 用 read token 回到隊列
+（可以係空），無 token 回 `401`。同時確認反面：WAHA 喺 Docker
+網絡以外任何地址都無回應，橋接喺任何公網地址都無回應。Agent
+連唔到橋接嘅話，同主人一齊修私人網絡（Tailscale ACL、Serve
+設定、`IP_ALLOWLIST`）——🛑 永遠唔准用發佈公網 port、
+port-forward、或者熄 token 嚟「修好」佢。
+
+## 第 9 步——交收
 
 - 安排 retention 清理：`RETENTION_DAYS` 本身唔會刪任何嘢。跟
   [deployment.zh-HK.md](deployment.zh-HK.md#運作) 設定每日
@@ -215,7 +246,7 @@ pending。
   唔好寫入 crontab），同一排程清理 WAHA media volume。
 - 你係 Muse adapter 嘅話，設定 30/0/300 時間（Check interval
   30 秒、Queue up time 0、平台 Cron Job interval 300 秒）——見
-  [deployment.zh-HK.md](deployment.zh-HK.md#claude-adapter-時間30--0--300)
+  [deployment.zh-HK.md](deployment.zh-HK.md#muse-adapter-時間30--0--300)
   同 `adapters/muse/`。
 - 自我更新保持**關閉**，除非主人睇完
   [self-update.zh-HK.md](self-update.zh-HK.md) 明確 opt-in。唔好

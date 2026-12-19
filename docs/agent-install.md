@@ -46,10 +46,21 @@ Ask the owner, and wait for answers:
   personal/main business number; they accept the ban risk.)
 - Which group(s) will be allowlisted, and have all members consented to
   an agent being present and all group messages being stored?
-- Where will it run (a server/VM they control), and do they agree it
-  stays loopback/private-network only, never public?
+- Where will it run — a Linux server, a Synology NAS (Container
+  Manager), a mini PC, or a VM they control? (See
+  [deployment.md](deployment.md#where-it-runs).) On a NAS, confirm the
+  model/CPU architecture (x86 vs ARM decides the WAHA image tag) and
+  that the volumes will sit on backed-up storage.
+- How will you (the agent) reach the bridge API? The reference shape
+  is a private network — Tailscale between the host and the agent's
+  machine, exposing only the bridge's loopback port to the tailnet.
+  Confirm the host is (or will be) on the owner's tailnet/private
+  network, and that they agree it stays loopback/private-network
+  only, never public. Never propose opening a public port instead;
+  if there is no private-network path, stop and ask.
 
-Expected: explicit answers to all three. If any is undecided, stop here.
+Expected: explicit answers to all of the above. If any is undecided,
+stop here.
 
 ## Step 1 — Check prerequisites
 
@@ -221,7 +232,33 @@ consent and that the ID matches the intended group.)
 Expected: task created → claimed → replied → completed, and the
 timeout path returns the task to pending.
 
-## Step 8 — Hand over
+## Step 8 — Verify private-network access 🛑
+
+The bridge must be reachable by the agent over the private network —
+and by nobody else. From the agent's side of the private network
+(not from the host's loopback, and never via a public address):
+
+```sh
+curl -s http://<private-network-address>:8787/healthz
+curl -s -H "Authorization: Bearer $READ_TOKEN" \
+  http://<private-network-address>:8787/api/pending
+```
+
+(With Tailscale Serve the address is the host's tailnet name/HTTPS
+endpoint instead; use the form the owner set up in step 0. Read the
+token from the host's `.env` or your own secret store — never ask
+the owner to paste it in chat.)
+
+Expected: `/healthz` answers OK and `/api/pending` returns the queue
+(possibly empty) with the read token, and `401` without one. Also
+confirm the negative space: WAHA answers on no address at all
+outside the Docker network, and the bridge does not answer on any
+public address. If the agent cannot reach the bridge, fix the
+private network (Tailscale ACLs, Serve config, `IP_ALLOWLIST`) with
+the owner — 🛑 never "fix" it by publishing a public port,
+port-forwarding, or disabling tokens.
+
+## Step 9 — Hand over
 
 - Schedule retention cleanup: `RETENTION_DAYS` alone deletes nothing.
   Set up the daily `POST /api/admin/cleanup` cron from
@@ -230,7 +267,7 @@ timeout path returns the task to pending.
   schedule.
 - If you are the Muse adapter, set up the 30/0/300 timing
   (check interval 30s, queue up time 0, Platform Cron Job interval
-  300s) — see [deployment.md](deployment.md#claude-adapter-timing-30--0--300)
+  300s) — see [deployment.md](deployment.md#muse-adapter-timing-30--0--300)
   and `adapters/muse/`.
 - Self-update stays **off** unless the owner explicitly opts in after
   reading [self-update.md](self-update.md). Do not enable it as part

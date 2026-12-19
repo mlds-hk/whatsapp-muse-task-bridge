@@ -18,6 +18,107 @@
 - 每個你將會加入白名單嘅群組，全部成員嘅同意。
 - Muse，或者你自己識講[呢個 API](api.zh-HK.md)嘅 agent。
 
+## 行喺邊
+
+橋接同 WAHA 喺**你自己控制**嘅機上面用 Docker 行；agent（Muse
+或者你自己嗰個）喺另一邊，經私人網絡連入嚟。呢個分工就係參考
+部署：維護者自己將橋接放喺自己部 Linux server 嘅 Docker 入面，
+Muse 經 [Tailscale](https://tailscale.com/)——一個只連自己裝置嘅
+加密私人網絡——連入橋接 API。任何嘢都唔暴露去公網，唔需要公網
+IP，唔使 port-forward。
+
+```text
+ WhatsApp 群組
+      │  （WhatsApp 網絡；linked-device session）
+      ▼
+ ┌─────────────────────────────────────────────┐
+ │ 你部機（Linux server / NAS / mini PC）      │
+ │   Docker： WAHA ──► 橋接                    │
+ │   WAHA：永遠唔發佈任何 port                 │
+ │   橋接：127.0.0.1:8787（只限 loopback）     │
+ └──────────────────┬──────────────────────────┘
+                    │  Tailscale 私人網絡
+                    │  （加密、只限你自己裝置；
+                    │    唔經公網）
+                    ▼
+              Muse / 你個 agent
+              （poll /api/pending、認領、回覆）
+```
+
+### 主機：你部 server、NAS，或者舊機
+
+任何你控制、長開、行到 Docker 嘅機都得：
+
+- 屋企或者辦公室一部 **Linux server**；
+- **Synology NAS**（Container Manager，見下文），或者其他行到
+  Docker Compose 嘅 NAS；
+- **Mini PC 或者舊電腦**改做 home server；
+- **你自己控制嘅 cloud VM**——一樣保持只行私人網絡；部 VM 有公網
+  IP 唔係發佈橋接嘅理由。
+
+部機需要出到公網（連 WhatsApp、pull image），但**唔需要任何
+入站 port**：唔好喺 router 做 port-forward，唔好將橋接或者
+WAHA 發佈喺公網介面。
+
+### Agent 嗰邊：Tailscale 連入，token 照舊要
+
+隨附 Compose 只喺 host loopback `127.0.0.1:8787` 發佈橋接。要俾
+另一部機上面嘅 agent 連到，就喺前面加私人網絡——參考選擇係
+Tailscale；其他同等私人網絡（WireGuard、site-to-site VPN）做法
+一樣。兩種形狀：
+
+1. **Tailscale Serve（建議）。**喺主機行 Tailscale，將 loopback
+   port 只暴露俾你個 tailnet，例如
+   `tailscale serve --bg http://127.0.0.1:8787`（準確語法睇返
+   Tailscale 最新文件）。再用 Tailscale ACL 收窄到只准 agent
+   嗰部裝置連入。橋接本身保持只行 loopback，Compose 唔使改。
+2. **Bind 私人網絡介面。**將橋接 port 發佈喺主機嘅 Tailscale／
+   私人網絡地址，唔用 loopback（改你嗰份 `compose.yaml` 嘅
+   `ports:` 做 `"<私人網絡地址>:8787:8787"`），再喺 `.env` 設定
+   `IP_ALLOWLIST` 只准 agent 嘅來源地址（例如佢個 Tailscale 地址
+   加 `/32`）。直接行、唔經 Compose 嘅話，bind 非 loopback 地址
+   另外需要 `ALLOW_PUBLIC_BIND=true`——呢個旗嘅意思係「我知呢個
+   唔係 loopback」，唔係「公開佢」；用呢個方法只准 bind 私人網絡
+   地址。
+
+無論邊種：
+
+- **Bearer token 照舊要。**`READ_TOKEN`／`WRITE_TOKEN`／
+  `ADMIN_TOKEN` 同之前一樣運作；私人網絡同 `IP_ALLOWLIST` 係第二
+  層，永遠唔代替 token。留意：喺 Tailscale Serve 呢類 proxy
+  後面，橋接可能只見到 loopback 來源地址，`IP_ALLOWLIST` 分唔到
+  邊部裝置——嗰種形狀靠 tailnet ACL + token；`IP_ALLOWLIST`
+  用喺見到真來源地址嘅形狀。
+- **WAHA 永遠唔暴露**——唔去公網、唔去 LAN、連 tailnet 都唔使。
+  只有橋接經內部 Docker 網絡同佢講嘢。唯一例外係下面配對用嘅
+  臨時 loopback-only override，配對完即拆。
+- Agent 永遠只需要橋接 API。如果有人叫你開公網 port「俾 agent
+  連到」，答案係唔好——去修私人網絡。
+
+### Synology NAS 注意事項
+
+Synology NAS 完全做得主機——橋接只係兩個 container：
+
+- 用 **Container Manager**：用呢個 repo 嘅 `compose.yaml` 建
+  project（上載／貼上，`.env` 放埋一齊）；鍾意嘅話經 SSH 管理
+  同一份 Compose 檔都得。
+- **Volume 要持久化**：`bridge-data`、`waha-sessions`、
+  `waha-media` 三個 volume 放喺你有備份嘅儲存上面。刪 project
+  唔可以靜靜雞刪埋 WhatsApp session 或者資料庫——確認任何移除
+  之前，睇清楚 Container Manager 問緊乜。
+- **架構**：x86 型號用隨附 amd64 WAHA tag
+  （`devlikeapro/waha:gows-2026.11.1`）；ARM 型號必須喺
+  `compose.yaml` 換 ARM tag（`devlikeapro/waha:gows-arm-2026.11.1`）。
+  Pull 之前先 check 你部機嘅 CPU。
+- **資源**：橋接本身好細；會大嘅係 WAHA 同儲存嘅 media。RAM
+  留舒服嘅餘量（避免最細 RAM 嘅型號，或者已經俾其他 container
+  塞滿嘅 NAS），media volume 增長要對住你嘅 retention 排程睇。
+  呢啲係保守指引，唔係實測數字。
+- **NAS 上嘅 Tailscale**：喺 Package Center 裝 Tailscale 套件，
+  將 NAS 加入你個 tailnet，再跟上面方法將橋接暴露俾 tailnet。
+  **唔好**喺 router 開 port，亦唔好用 DSM 嘅外部存取／
+  port-forward 輔助功能俾橋接或者 WAHA。
+
 ## 設定
 
 ```sh

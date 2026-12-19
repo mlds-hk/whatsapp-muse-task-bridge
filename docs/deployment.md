@@ -20,6 +20,118 @@ you pinned in `.env` — see [self-update.md](self-update.md).
 - Consent from every member of each group you will allowlist.
 - Muse, or your own agent that speaks [the API](api.md).
 
+## Where it runs
+
+The bridge and WAHA run in Docker on a machine **you** control. The
+agent (Muse, or your own) runs somewhere else and connects in over a
+private network. That split is the reference deployment: the
+maintainer runs the bridge in Docker on their own Linux server, and
+Muse reaches the bridge API over [Tailscale](https://tailscale.com/)
+— a private, encrypted network between their own devices. Nothing is
+exposed to the public internet, and no public IP or port-forwarding
+is needed.
+
+```text
+ WhatsApp group
+      │  (WhatsApp's network; linked-device session)
+      ▼
+ ┌─────────────────────────────────────────────┐
+ │ Your machine (Linux server / NAS / mini PC) │
+ │   Docker:  WAHA ──► bridge                  │
+ │   WAHA: no published ports, ever            │
+ │   bridge: 127.0.0.1:8787 (loopback only)    │
+ └──────────────────┬──────────────────────────┘
+                    │  Tailscale private network
+                    │  (encrypted, your devices only;
+                    │   not the public internet)
+                    ▼
+              Muse / your agent
+              (polls /api/pending, claims, replies)
+```
+
+### The host: your server, NAS, or spare machine
+
+Any always-on machine you control that runs Docker works:
+
+- a **Linux server** at home or in the office;
+- a **Synology NAS** (Container Manager — see below) or another NAS
+  that runs Docker Compose;
+- a **mini PC or old computer** repurposed as a home server;
+- a **cloud VM you control** — still keep it private-network-only;
+  a public IP on the VM is not a reason to publish the bridge.
+
+The machine needs outbound internet access (WhatsApp, and image
+pulls), but **no inbound ports**: do not port-forward on the router,
+and do not publish the bridge or WAHA on a public interface.
+
+### The agent side: Tailscale in, tokens still on
+
+The shipped Compose file publishes the bridge on host loopback
+`127.0.0.1:8787` only. To let an agent on another machine reach it,
+put a private network in front — Tailscale is the reference choice;
+any equivalent private network (WireGuard, a site-to-site VPN) works
+the same way. Two shapes:
+
+1. **Tailscale Serve (recommended).** Run Tailscale on the host and
+   expose the loopback port to your tailnet only, e.g.
+   `tailscale serve --bg http://127.0.0.1:8787` (check the current
+   Tailscale docs for exact syntax). Restrict it further with
+   Tailscale ACLs so only the agent's device can reach it. The
+   bridge itself stays loopback-only; nothing changes in Compose.
+2. **Bind the private interface.** Publish the bridge port on the
+   host's Tailscale/private-network address instead of loopback
+   (edit the `ports:` line in your copy of `compose.yaml` to
+   `"<private-network-address>:8787:8787"`), and set `IP_ALLOWLIST`
+   in `.env` to the agent's source address only (e.g. its Tailscale
+   address as a `/32`). For direct non-Compose runs, binding a
+   non-loopback address additionally requires `ALLOW_PUBLIC_BIND=true`
+   — that flag means "I know this is not loopback", not "make it
+   public"; only ever bind a private-network address this way.
+
+Either way:
+
+- **Bearer tokens are still required.** `READ_TOKEN` / `WRITE_TOKEN`
+  / `ADMIN_TOKEN` work exactly as before; the private network and
+  `IP_ALLOWLIST` are a second layer, never a replacement for tokens.
+  Note that behind a proxy such as Tailscale Serve the bridge may see
+  a loopback source address, so `IP_ALLOWLIST` cannot tell devices
+  apart there — rely on tailnet ACLs + tokens in that shape, and use
+  `IP_ALLOWLIST` where the real source address is visible.
+- **WAHA is never exposed** — not to the internet, not to the LAN,
+  not even to the tailnet. Only the bridge talks to it, on the
+  internal Docker network. The temporary loopback-only pairing
+  override (below) is the single exception, removed after pairing.
+- The agent only ever needs the bridge API. If something asks you to
+  open a public port "so the agent can connect", the answer is no —
+  fix the private network instead.
+
+### Synology NAS notes
+
+A Synology NAS is a perfectly good host — the bridge is just two
+containers:
+
+- Use **Container Manager**: create a project from this repo's
+  `compose.yaml` (upload/paste it, with your `.env` alongside), or
+  manage the same Compose file over SSH if you prefer.
+- **Volumes persist**: keep the `bridge-data`, `waha-sessions` and
+  `waha-media` volumes on storage you back up. Deleting the project
+  must not silently delete the WhatsApp session or the database —
+  check what Container Manager asks before confirming any removal.
+- **Architecture**: x86 models use the shipped amd64 WAHA tag
+  (`devlikeapro/waha:gows-2026.11.1`); ARM models must switch to the
+  ARM tag (`devlikeapro/waha:gows-arm-2026.11.1`) in `compose.yaml`.
+  Check your model's CPU before pulling.
+- **Resources**: the bridge itself is small; WAHA and stored media
+  are the growing part. Leave comfortable RAM headroom (avoid the
+  smallest-RAM models, or a NAS already saturated with other
+  containers), and watch media volume growth against your retention
+  schedule. These are conservative guidelines, not measured figures.
+- **Tailscale on the NAS**: install the Tailscale package from
+  Package Center, join the NAS to your tailnet, and expose the
+  bridge to the tailnet as above. Do **not** open ports on the
+  router, and do not use DSM's external-access / port-forwarding
+  helpers for the bridge or WAHA.
+
 ## Configure
 
 ```sh
