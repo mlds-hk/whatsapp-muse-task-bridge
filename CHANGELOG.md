@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Replying to an assistant message no longer triggers a task when the
+  message mentions someone else but not the bot. Mentions are now read
+  from both the payload and the message body (some gateways leave the
+  payload mention list empty); mentioning the bot alongside other
+  people, or using the trigger keyword, still triggers.
+
 ### Changed
 
 - Context limit is now configurable: `CONTEXT_LIMIT` (default 20,

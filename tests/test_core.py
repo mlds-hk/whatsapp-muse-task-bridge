@@ -168,6 +168,81 @@ class TriggerTests(unittest.TestCase):
         )
         self.assertEqual(result["reason"], "keyword")
 
+    def test_reply_mentioning_someone_else_does_not_trigger(self):
+        service, _ = make_service()
+        result = service.handle_inbound(
+            message(
+                reply_to_id="msg-0",
+                reply_to_participant=BOT,
+                mentions=("colleague-1@c.us",),
+            ),
+            now=NOW,
+        )
+        self.assertTrue(result["stored"])
+        self.assertFalse(result["triggered"])
+        self.assertEqual(service.pending(), [])
+
+    def test_reply_mentioning_bot_and_someone_else_triggers(self):
+        service, _ = make_service()
+        result = service.handle_inbound(
+            message(
+                reply_to_id="msg-0",
+                reply_to_participant=BOT,
+                mentions=("colleague-1@c.us", BOT),
+            ),
+            now=NOW,
+        )
+        self.assertTrue(result["triggered"])
+        self.assertEqual(result["reason"], "mention")
+
+    def test_keyword_with_other_mention_triggers(self):
+        service, _ = make_service(trigger_keywords=("@assistant",))
+        result = service.handle_inbound(
+            message(
+                body="@assistant and @colleague, please look",
+                mentions=("colleague-1@c.us",),
+            ),
+            now=NOW,
+        )
+        self.assertTrue(result["triggered"])
+        self.assertEqual(result["reason"], "keyword")
+
+    def test_body_mention_other_reply_does_not_trigger(self):
+        # Real gateway shape: mentions empty, @ only in body text.
+        service, _ = make_service(bot_identifiers=("139457621700837@lid",))
+        result = service.handle_inbound(
+            message(body="@154653316628576 loop test 1", mentions=(),
+                    reply_to_id="msg-0",
+                    reply_to_participant="139457621700837@lid"),
+            now=NOW)
+        self.assertFalse(result["triggered"])
+
+    def test_body_mention_bot_and_other_triggers(self):
+        service, _ = make_service(bot_identifiers=("139457621700837@lid",))
+        result = service.handle_inbound(
+            message(body="@139457621700837 @154653316628576 loop test 2",
+                    mentions=()), now=NOW)
+        self.assertTrue(result["triggered"])
+        self.assertEqual(result["reason"], "mention")
+
+    def test_body_mention_other_with_keyword_triggers(self):
+        service, _ = make_service(
+            bot_identifiers=("139457621700837@lid",),
+            trigger_keywords=("@muse",))
+        result = service.handle_inbound(
+            message(body="@154653316628576 @muse loop test 4", mentions=()),
+            now=NOW)
+        self.assertTrue(result["triggered"])
+        self.assertEqual(result["reason"], "keyword")
+
+    def test_reply_no_body_mention_triggers(self):
+        service, _ = make_service(bot_identifiers=("139457621700837@lid",))
+        result = service.handle_inbound(
+            message(body="loop test 3", mentions=(), reply_to_id="msg-0",
+                    reply_to_participant="139457621700837@lid"), now=NOW)
+        self.assertTrue(result["triggered"])
+        self.assertEqual(result["reason"], "reply")
+
     def test_no_trigger_stores_context_only(self):
         service, _ = make_service()
         result = service.handle_inbound(message(), now=NOW)

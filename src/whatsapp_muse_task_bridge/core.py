@@ -11,6 +11,7 @@ view so a trigger is never silently dropped.
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 from typing import Any
@@ -212,6 +213,22 @@ class BridgeService:
         bot_ids = {_normalise_id(item) for item in self.config.bot_identifiers}
         if any(_normalise_id(mention) in bot_ids for mention in message.mentions):
             return "mention"
+        body = message.body.casefold()
+        # Some gateways leave mentions empty and render @-mentions only in
+        # the body as @<numeric id>; parse those and merge with mentions.
+        body_mentions = set(re.findall(r"(?<![\w])@(\d{8,20})(?!\d)", body))
+        bot_numbers = {
+            item.split("@")[0] for item in bot_ids if item.split("@")[0].isdigit()
+        }
+        if body_mentions & bot_numbers:
+            return "mention"
+        for keyword in self.config.trigger_keywords:
+            if keyword and keyword.casefold() in body:
+                return "keyword"
+        # The message addresses someone else, not the bot: stay out of it,
+        # even when it replies to one of the bot's own messages.
+        if message.mentions or (body_mentions - bot_numbers):
+            return None
         if message.reply_to_participant and (
             _normalise_id(message.reply_to_participant) in bot_ids
         ):
@@ -220,10 +237,6 @@ class BridgeService:
             message.reply_to_id
         ):
             return "reply"
-        body = message.body.casefold()
-        for keyword in self.config.trigger_keywords:
-            if keyword and keyword.casefold() in body:
-                return "keyword"
         return None
 
     def handle_session_status(self, status: str, now: float | None = None) -> None:
