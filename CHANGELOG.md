@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-25
+
 ### Fixed
 
 - Replying to an assistant message no longer triggers a task when the
@@ -21,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   range 1–200; out-of-range or non-integer values refuse startup)
   caps task context and `GET /api/messages` instead of a fixed 20.
   Raising it widens the group-member consent scope.
+
+## [0.2.0] - 2026-12-19
 
 ### Added
 
@@ -74,9 +78,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Action, avoiding its EULA/licence-key requirement; actions upgraded
   to current Node 24 majors and pinned to full-length commit SHAs.
 
-## [0.2.0] - 2026-12-19
-
-### Added
+### Added (self-update)
 
 - **Opt-in signed self-update** (disabled by default,
   `SELF_UPDATE_ENABLED=false`). The image wrapper runs

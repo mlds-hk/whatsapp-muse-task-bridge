@@ -121,7 +121,7 @@ _KEY = TestKey()
 _OTHER_KEY = TestKey()
 
 
-def build_package(version="0.2.1", commit="abc1234", key=_KEY,
+def build_package(version="0.2.2", commit="abc1234", key=_KEY,
                   extra_files=None, init_version=None, tamper=False):
     init = (
         '"""bridge"""\n__version__ = "%s"\n' % (init_version or version)
@@ -217,7 +217,7 @@ class SignatureTests(unittest.TestCase):
         # Manifest lists a regular file; archive carries a symlink
         # under that name instead.
         manifest = {
-            "version": "0.2.1", "commit": "abc1234",
+            "version": "0.2.2", "commit": "abc1234",
             "files": [{"path": "src/link.py",
                        "sha256": hashlib.sha256(b"x").hexdigest(),
                        "size": 1}],
@@ -254,15 +254,15 @@ class InstallTests(unittest.TestCase):
 
     def test_install_swaps_current_and_backs_up(self):
         result = self.manager.push(build_package(), actor="admin@test")
-        self.assertEqual(result["version"], "0.2.1")
+        self.assertEqual(result["version"], "0.2.2")
         root = Path(self.config.self_update_dir)
         current = root / "current"
         self.assertTrue(current.is_symlink())
-        self.assertEqual(os.readlink(current), "releases/0.2.1-abc1234")
+        self.assertEqual(os.readlink(current), "releases/0.2.2-abc1234")
         self.assertTrue((root / "backups").is_dir())
         self.assertTrue(list((root / "backups").glob("bridge-*.db")))
         status = self.manager.status()
-        self.assertEqual(status["current"]["version"], "0.2.1")
+        self.assertEqual(status["current"]["version"], "0.2.2")
         self.assertEqual(status["current"]["source"], "agent-push")
         self.assertTrue(status["pending_health_check"])
         self.assertTrue(any(a[1] == "update_applied" for a in self.audits))
@@ -285,20 +285,20 @@ class InstallTests(unittest.TestCase):
     def test_downgrade_refused(self):
         self.manager.push(build_package(version="0.3.0", commit="aaa1111"))
         with self.assertRaises(UpdateError):
-            self.manager.push(build_package(version="0.2.1", commit="bbb2222"))
+            self.manager.push(build_package(version="0.2.2", commit="bbb2222"))
 
     def test_version_mismatch_refused(self):
         with self.assertRaises(UpdateError):
             self.manager.push(build_package(init_version="9.9.9"))
 
     def test_manual_rollback(self):
-        self.manager.push(build_package(version="0.2.1", commit="aaa1111"))
-        self.manager.push(build_package(version="0.2.2", commit="bbb2222"))
+        self.manager.push(build_package(version="0.2.2", commit="aaa1111"))
+        self.manager.push(build_package(version="0.2.9", commit="bbb2222"))
         result = self.manager.rollback(actor="admin@test")
-        self.assertEqual(result["version"], "0.2.1")
+        self.assertEqual(result["version"], "0.2.2")
         root = Path(self.config.self_update_dir)
         self.assertEqual(os.readlink(root / "current"),
-                         "releases/0.2.1-aaa1111")
+                         "releases/0.2.2-aaa1111")
         self.assertTrue(any(a[1] == "update_rollback" for a in self.audits))
 
     def test_rollback_without_previous_refused(self):
@@ -341,21 +341,21 @@ class SourceTests(unittest.TestCase):
 
     def test_github_source(self):
         package = build_package()
-        release = {"tag_name": "v0.2.1", "assets": [
+        release = {"tag_name": "v0.2.2", "assets": [
             {"name": "notes.txt", "url": "https://api.example/1"},
-            {"name": "bridge-0.2.1.tar.gz", "url": "https://api.example/2"},
+            {"name": "bridge-0.2.2.tar.gz", "url": "https://api.example/2"},
         ]}
         opener, calls = self._opener(release, package)
         source = GitHubSource("mlds-hk/whatsapp-muse-task-bridge",
                               token="tok", opener=opener)
         info = source.latest()
-        self.assertEqual(info["version"], "0.2.1")
+        self.assertEqual(info["version"], "0.2.2")
         self.assertIn("api.github.com/repos/mlds-hk/", calls[0][0])
         self.assertEqual(source.download(info, 10_000_000), package)
 
     def test_gitea_source(self):
         package = build_package()
-        release = {"tag_name": "v0.2.1", "assets": [
+        release = {"tag_name": "v0.2.2", "assets": [
             {"name": "bridge.tar.gz",
              "browser_download_url": "https://gitea.example/dl/1"},
         ]}
@@ -371,7 +371,7 @@ class SourceTests(unittest.TestCase):
     def test_apply_from_configured_source_only(self):
         tmp = tempfile.mkdtemp()
         package = build_package()
-        release = {"tag_name": "v0.2.1", "assets": [
+        release = {"tag_name": "v0.2.2", "assets": [
             {"name": "b.tar.gz", "url": "https://api.example/2"}]}
         opener, _ = self._opener(release, package)
         config = make_config(tmp, self_update_agent_push_enabled=False,
@@ -489,18 +489,18 @@ class WrapperRollbackTests(unittest.TestCase):
         wrapper = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(wrapper)
         tmp = Path(tempfile.mkdtemp())
-        (tmp / "releases" / "0.2.1-aaa").mkdir(parents=True)
-        (tmp / "releases" / "0.2.2-bbb").mkdir(parents=True)
-        (tmp / "current").symlink_to("releases/0.2.2-bbb")
+        (tmp / "releases" / "0.2.2-aaa").mkdir(parents=True)
+        (tmp / "releases" / "0.2.9-bbb").mkdir(parents=True)
+        (tmp / "current").symlink_to("releases/0.2.9-bbb")
         wrapper.save_state(tmp, {
-            "current": {"version": "0.2.2", "release_id": "0.2.2-bbb"},
-            "previous": {"version": "0.2.1", "release_id": "0.2.1-aaa"},
-            "pending": {"version": "0.2.2"},
+            "current": {"version": "0.2.9", "release_id": "0.2.9-bbb"},
+            "previous": {"version": "0.2.2", "release_id": "0.2.2-aaa"},
+            "pending": {"version": "0.2.9"},
         })
         self.assertTrue(wrapper.rollback(tmp, "health check timed out"))
-        self.assertEqual(os.readlink(tmp / "current"), "releases/0.2.1-aaa")
+        self.assertEqual(os.readlink(tmp / "current"), "releases/0.2.2-aaa")
         state = wrapper.load_state(tmp)
-        self.assertEqual(state["current"]["version"], "0.2.1")
+        self.assertEqual(state["current"]["version"], "0.2.2")
         self.assertNotIn("pending", state)
 
 

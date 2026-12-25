@@ -303,6 +303,11 @@ curl -s -H "Authorization: Bearer $READ_TOKEN" \
 | `TRIGGER_KEYWORDS` | 空 | 可選額外觸發關鍵字。空 = 只有 @／回覆觸發（回覆觸發常開，無開關）。 |
 | `CONTEXT_LIMIT` | `20` | Agent 可以讀幾多條最近訊息做任務上下文（1–200；超出範圍或非整數會拒絕啟動）。改大即係 agent 讀多啲群組歷史，群員同意範圍要跟住覆蓋。 |
 | `RATE_LIMIT_PER_HOUR` / `RATE_LIMIT_MIN_INTERVAL_SECONDS` | `60` / `2` | 發送節奏上限。保持低頻。 |
+| `ACK_ENABLED` / `ACK_TEXT` | `false` / `Received - working on it.` | 可選即時確認訊息：任務建立嗰陣先喺群組回一句，agent 之後先正式回覆。預設關閉；開咗每個觸發多一條發送訊息。 |
+| `REMINDER_ENABLED` / `REMINDER_TEXT` / `PENDING_REMINDER_SECONDS` | `false` / `Still waiting for a reply on the message above.` / `300` | 可選逾時提醒：任務超過 `PENDING_REMINDER_SECONDS`（30–86400）未有人認領就喺群組提醒。預設關閉。 |
+| `MEDIA_MAX_BYTES` / `MAX_REQUEST_BYTES` | `16777216`（16 MiB）/ `25165824`（24 MiB） | 媒體回覆同單一 API 請求大小上限。`MAX_REQUEST_BYTES` 要預留 base64 媒體額外空間，唔夠橋接會拒絕啟動。 |
+| `GATEWAY_TIMEOUT_SECONDS` | `15` | 呼叫 gateway adapter（WAHA）嘅逾時秒數。 |
+| `DISCOVERY_TTL_SECONDS` | `3600` | 設定探索期間，已發現群組 ID 保留幾耐（60–604800）。 |
 | `SELF_UPDATE_ENABLED` / `SELF_UPDATE_MODE` | `false` / `agent` | Opt-in 有簽名自我更新（v0.2）。模式：`manual`（只查唔裝）、`agent`（admin API 觸發）、`auto`（定時檢查 + 自動裝）。見 [docs/self-update.zh-HK.md](docs/self-update.zh-HK.md)。 |
 | `SELF_UPDATE_PUBLIC_KEY` / `SELF_UPDATE_PUBLIC_KEY_FILE` | — | 更新包必須用嚟簽名嘅 RSA 公鑰（PEM 內嵌或者檔案）。未簽／簽錯嘅包一律拒絕。 |
 | `SELF_UPDATE_GITHUB_REPO`（加可選 `SELF_UPDATE_GITHUB_TOKEN`） | — | 寫死嘅 GitHub 更新來源，`owner/name`。來源只可 env 設定，API 改唔到指向。 |

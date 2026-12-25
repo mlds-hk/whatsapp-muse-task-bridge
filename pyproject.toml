@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "whatsapp-muse-task-bridge"
-version = "0.2.0"
+version = "0.2.1"
 description = "Reliability task bridge between a WhatsApp gateway (WAHA) and an agent: allowlist, mention/reply triggers, claim/heartbeat/handover queue."
 readme = "README.md"
 requires-python = ">=3.11"

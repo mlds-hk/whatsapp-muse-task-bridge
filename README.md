@@ -343,6 +343,11 @@ Full walkthrough, upgrades, backup and removal:
 | `TRIGGER_KEYWORDS` | empty | Optional extra trigger keywords. Empty = @-mention/reply triggers only (reply triggering is always on, no switch). |
 | `CONTEXT_LIMIT` | `20` | Recent messages the agent may read as task context (1–200; out-of-range or non-integer values refuse startup). Raising it means the agent reads more group history, so member consent must cover the larger window. |
 | `RATE_LIMIT_PER_HOUR` / `RATE_LIMIT_MIN_INTERVAL_SECONDS` | `60` / `2` | Outbound pacing limits. Keep them low. |
+| `ACK_ENABLED` / `ACK_TEXT` | `false` / `Received - working on it.` | Optional immediate acknowledgement sent into the group when a task is created, before the agent replies. Off by default; enabling it adds one outbound message per trigger. |
+| `REMINDER_ENABLED` / `REMINDER_TEXT` / `PENDING_REMINDER_SECONDS` | `false` / `Still waiting for a reply on the message above.` / `300` | Optional reminder sent when a task stays unclaimed longer than `PENDING_REMINDER_SECONDS` (30–86400). Off by default. |
+| `MEDIA_MAX_BYTES` / `MAX_REQUEST_BYTES` | `16777216` (16 MiB) / `25165824` (24 MiB) | Caps for media replies and for any single API request body. `MAX_REQUEST_BYTES` must leave room for base64 media overhead or the bridge refuses to start. |
+| `GATEWAY_TIMEOUT_SECONDS` | `15` | Timeout for calls to the gateway adapter (WAHA). |
+| `DISCOVERY_TTL_SECONDS` | `3600` | How long a discovered chat ID stays listed during setup discovery (60–604800). |
 | `SELF_UPDATE_ENABLED` / `SELF_UPDATE_MODE` | `false` / `agent` | Opt-in signed self-update (v0.2). Modes: `manual` (check only), `agent` (admin-API-triggered), `auto` (scheduled check + install). See [docs/self-update.md](docs/self-update.md). |
 | `SELF_UPDATE_PUBLIC_KEY` / `SELF_UPDATE_PUBLIC_KEY_FILE` | — | RSA public key (PEM inline or file) that update packages must be signed with. Unsigned/wrongly signed packages are rejected. |
 | `SELF_UPDATE_GITHUB_REPO` (+ optional `SELF_UPDATE_GITHUB_TOKEN`) | — | Pinned GitHub update source, `owner/name`. Sources are env-only; the API cannot repoint them. |
